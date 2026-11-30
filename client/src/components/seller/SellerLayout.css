@@ -1,0 +1,127 @@
+.seller-layout {
+    min-height: 100vh;
+    background: #f5f5f5;
+    color: #333;
+}
+
+.seller-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 0 24px;
+
+    background: #fff;
+    border-bottom: 1px solid #e8e8e8;
+}
+
+.seller-header__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 20px;
+}
+
+.seller-header__logo {
+    color: #008cff;
+    font-size: 26px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.seller-header__username {
+    max-width: 240px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.seller-layout__body {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+}
+
+.seller-sidebar {
+    position: sticky;
+    top: 64px;
+    height: calc(100vh - 64px);
+    box-sizing: border-box;
+    overflow-y: auto;
+
+    padding: 20px 12px;
+    background: #fff;
+    border-right: 1px solid #e8e8e8;
+}
+
+.seller-sidebar__group {
+    margin-top: 24px;
+}
+
+.seller-sidebar__group h2 {
+    margin: 0 12px 8px;
+    color: #888;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.seller-sidebar__link {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 4px;
+
+    color: #333;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.seller-sidebar__link:hover {
+    background: #f5f5f5;
+}
+
+.seller-sidebar__link.active {
+    color: #0004ff;
+    background: #afefff;
+}
+
+.seller-content {
+    min-width: 0;
+    padding: 24px;
+}
+
+.seller-panel {
+    padding: 24px;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 5%);
+}
+
+.seller-panel h1 {
+    margin: 0 0 16px;
+    font-size: 22px;
+}
+.seller-shop-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.seller-shop-summary strong {
+    overflow-wrap: anywhere;
+}
+
+.seller-shop-summary span {
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: #fff;
+    color: #666;
+    font-size: 13px;
+}

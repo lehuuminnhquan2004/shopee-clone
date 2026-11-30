@@ -17,22 +17,28 @@ import { CartPage } from './pages/CartPage'
 import ProfilePage from './components/UserLayout/ProfilePage/ProfilePage'
 import AddressPage from './components/UserLayout/AddressPage/AddressPage'
 import CheckoutPage from './pages/CheckoutPage'
+import SellerLayout from './components/seller/SellerLayout'
+import SellerOrdersPage from './pages/SellerOrdersPage'
 
 function App() {
   const [searchTerm, setSearchTerm] = useState('');
 
-  const { pathname,search } = useLocation();
+  const { pathname, search } = useLocation();
   const isAuthPage = ['/auth', '/auth/'].includes(pathname);
+  const isSellerPage =
+    pathname === "/seller" || pathname.startsWith("/seller/");
+
+  const usesBuyerLayout = !isAuthPage && !isSellerPage;
   return (
     <>
-      {!isAuthPage && (
+      {usesBuyerLayout && (
         <Header
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
         />
       )}
 
-      <main className={isAuthPage ? undefined : 'container page-content'}>
+      <main className={usesBuyerLayout ? "container page-content" : undefined}>
         <Routes>
           <Route path='/' element={<HomePage searchTerm={searchTerm} />} />
           <Route path='/products/:productId' element={<ProductDetailPage />} />
@@ -40,11 +46,27 @@ function App() {
           <Route path='/auth' element={<AuthPage />} />
           <Route element={<RequireAuth />}>
             <Route path="/account" element={<AccountPage />}>
-              <Route path="profile" element={<ProfilePage />}/>
+              <Route path="profile" element={<ProfilePage />} />
               <Route path="address" element={<AddressPage />} />
             </Route>
-            <Route path="/checkout" element={<CheckoutPage key={search}/>} />
+            <Route path="/checkout" element={<CheckoutPage key={search} />} />
             <Route path="/cart" element={<CartPage />} />
+
+            {/* //Trang cho người bán */}
+            <Route path="/seller" element={<SellerLayout />}>
+              <Route
+                index
+                element={
+                  <section className="seller-panel">
+                    <h1>Tổng quan</h1>
+                    <p>Chào mừng bạn đến Kênh Người Bán.</p>
+                  </section>
+                }
+              />
+
+              <Route path="orders" element={<SellerOrdersPage />} />
+            </Route>
+
           </Route>
           <Route
             path="*"

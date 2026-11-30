@@ -49,7 +49,7 @@ export function UserMenu() {
                             className={`user-menu__popover ${openUserMenu ? "user-menu__popover--show" : ""
                                 }`}
                         >
-                            <Link to="/account" onClick={() => setOpenUserMenu(false)}>
+                            <Link to="/account/profile" onClick={() => setOpenUserMenu(false)}>
                                 Tài Khoản Của Tôi
                             </Link>
                             <Link to="/oders" onClick={() => setOpenUserMenu(false)}>
