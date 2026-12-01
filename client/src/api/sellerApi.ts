@@ -1,5 +1,5 @@
 import { api } from "../lib/api";
-import type { GetSellerOrdersResponse, SellerOrdersQuery } from "../types/sellerOrder";
+import type { ConfirmSellerOrderResponse, GetSellerOrdersResponse, SellerOrdersQuery } from "../types/sellerOrder";
 import type { GetMyShopResponse } from "../types/shop";
 
 export async function getMyShop(signal?: AbortSignal): Promise<GetMyShopResponse> {
@@ -18,6 +18,16 @@ export async function getSellerOrders(query: SellerOrdersQuery = {},signal?: Abo
             params: query,
             signal,
             timeout: 10000,
+        },
+    );
+
+    return data;
+}
+export async function confirmSellerOrder(orderId: string): Promise<ConfirmSellerOrderResponse> {
+    const { data } = await api.patch<ConfirmSellerOrderResponse>(`/api/seller/orders/${encodeURIComponent(orderId)}/confirm`,
+        undefined,
+        {
+            timeout: 15000,
         },
     );
 

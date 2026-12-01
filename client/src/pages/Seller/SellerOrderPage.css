@@ -164,3 +164,41 @@
     background: #f5f5f5;
     cursor: not-allowed;
 }
+
+.seller-order__actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.seller-order__confirm {
+    min-width: 150px;
+    padding: 10px 16px;
+    border: 1px solid #008cff;
+    border-radius: 4px;
+    background: #008cff;
+    color: #fff;
+    cursor: pointer;
+}
+
+.seller-order__confirm:not(:disabled):hover {
+    background: #0073d1;
+    border-color: #0073d1;
+}
+
+.seller-order__confirm:focus-visible {
+    outline: 2px solid #0073d1;
+    outline-offset: 2px;
+}
+
+/* Giữ màu nút ổn định khi đang xử lý. */
+.seller-order__confirm:disabled {
+    cursor: not-allowed;
+}
+
+.seller-orders__filters button:disabled {
+    cursor: not-allowed;
+}

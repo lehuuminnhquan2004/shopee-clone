@@ -18,7 +18,7 @@ import ProfilePage from './components/UserLayout/ProfilePage/ProfilePage'
 import AddressPage from './components/UserLayout/AddressPage/AddressPage'
 import CheckoutPage from './pages/CheckoutPage'
 import SellerLayout from './components/seller/SellerLayout'
-import SellerOrdersPage from './pages/SellerOrdersPage'
+import SellerOrdersPage from './pages/Seller/SellerOrdersPage'
 
 function App() {
   const [searchTerm, setSearchTerm] = useState('');

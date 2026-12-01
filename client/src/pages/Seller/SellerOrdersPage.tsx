@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
-import type { OrderStatus } from "../types/checkout";
-import type { GetSellerOrdersResponse, SellerOrdersQuery } from "../types/sellerOrder";
-import { getApiErrorMessage } from "../lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { OrderStatus } from "../../types/checkout";
+import type { GetSellerOrdersResponse, SellerOrdersQuery } from "../../types/sellerOrder";
+import { getApiErrorMessage } from "../../lib/api";
 import axios from "axios";
-import { getSellerOrders } from "../api/sellerApi";
-import { formatVnd } from "../lib/format";
+import { confirmSellerOrder, getSellerOrders } from "../../api/sellerApi";
+import { formatVnd } from "../../lib/format";
 import "./SellerOrderPage.css"
+import { useOutletContext } from "react-router";
+import type { SellerShop } from "../../types/shop";
+import CartToast from "../../components/CartToast";
 
 const statusLabels: Record<OrderStatus, string> = {
     pending_payment: "Chờ thanh toán",
@@ -34,6 +37,32 @@ export default function SellerOrdersPage() {
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    const { shop } = useOutletContext<{ shop: SellerShop }>();
+
+    const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
+    const confirmingRef = useRef(false);
+    const mountedRef = useRef(false);
+
+    const [toast, setToast] = useState<{
+        id: number;
+        message: string;
+        kind: "success" | "error";
+    } | null>(null);
+
+    const toastIdRef = useRef(0);
+
+    const closeToast = useCallback(() => {
+        setToast(null);
+    }, []);
+
+    useEffect(() => {
+        mountedRef.current = true;
+
+        return () => {
+            mountedRef.current = false;
+        };
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -98,7 +127,9 @@ export default function SellerOrdersPage() {
 
     //Xử lý thay đổi lọc trạng thái đơn hàng
     function handleStatusChange(nextStatus: OrderStatus | "all") {
-        if (nextStatus === status) return;
+        if (confirmingRef.current || nextStatus === status) {
+            return;
+        }
 
         setLoading(true);
         setStatus(nextStatus);
@@ -123,6 +154,64 @@ export default function SellerOrdersPage() {
         setPage(nextPage);
     }
 
+    //Xử lý xác nhận đơn
+    async function handleConfirmOrder(orderId: string) {
+        if (
+            confirmingRef.current ||
+            loading ||
+            shop.status !== "active"
+        ) {
+            return;
+        }
+
+        const order = data?.orders.find((order) => order.id === orderId)
+
+        if (!order || order.status !== "pending_confirm") {
+            return;
+        }
+
+        confirmingRef.current = true;
+        setConfirmingOrderId(orderId);
+        setToast(null);
+        try {
+            const result = await confirmSellerOrder(orderId);
+
+            if (!mountedRef.current) return;
+
+            toastIdRef.current += 1;
+
+            setToast({
+                id: toastIdRef.current,
+                message: result.message,
+                kind: "success",
+            });
+        } catch (error) {
+            if (!mountedRef.current) return;
+
+            toastIdRef.current += 1;
+
+            setToast({
+                id: toastIdRef.current,
+                message: getApiErrorMessage(
+                    error,
+                    "Chưa nhận được kết quả xác nhận. Đang tải lại danh sách.",
+                ),
+                kind: "error",
+            });
+        } finally {
+            confirmingRef.current = false;
+
+            if (mountedRef.current) {
+                setConfirmingOrderId(null);
+
+                //Tải lại kể cả khi lỗi setRetrycount để tải lại dữ liệu
+                setLoading(true);
+                setRetryCount((count) => count + 1);
+            }
+        }
+    }
+
+
     return (
         <section className="seller-orders">
             <div className="seller-panel">
@@ -137,6 +226,7 @@ export default function SellerOrdersPage() {
                         type="button"
                         aria-pressed={status === "all"}
                         onClick={() => handleStatusChange("all")}
+                        disabled={confirmingOrderId !== null}
                     >
                         Tất cả
                     </button>
@@ -147,6 +237,7 @@ export default function SellerOrdersPage() {
                             type="button"
                             aria-pressed={status === value}
                             onClick={() => handleStatusChange(value)}
+                            disabled={confirmingOrderId !== null}
                         >
                             {statusLabels[value]}
                         </button>
@@ -259,6 +350,28 @@ export default function SellerOrdersPage() {
                                             {formatVnd(order.totalAmount)}
                                         </strong>
                                     </footer>
+                                    {order.status === "pending_confirm" && (
+                                        <div className="seller-order__actions">
+                                            <button
+                                                type="button"
+                                                className="seller-order__confirm"
+                                                onClick={() => handleConfirmOrder(order.id)}
+                                                disabled={
+                                                    confirmingOrderId !== null ||
+                                                    shop.status !== "active"
+                                                }
+                                                aria-busy={confirmingOrderId === order.id}
+                                            >
+                                                {confirmingOrderId === order.id
+                                                    ? "Đang xác nhận..."
+                                                    : "Xác nhận đơn"}
+                                            </button>
+
+                                            {shop.status !== "active" && (
+                                                <span>Shop hiện không được phép xác nhận đơn.</span>
+                                            )}
+                                        </div>
+                                    )}
                                 </article>
                             ))}
                         </div>
@@ -271,7 +384,7 @@ export default function SellerOrdersPage() {
                         >
                             <button
                                 type="button"
-                                disabled={page <= 1}
+                                disabled={confirmingOrderId !== null || page <= 1}
                                 onClick={() => handlePageChange(page - 1)}
                             >
                                 Trước
@@ -286,6 +399,7 @@ export default function SellerOrdersPage() {
                             <button
                                 type="button"
                                 disabled={
+                                    confirmingOrderId !== null ||
                                     page >= data.pagination.totalPages ||
                                     page >= 100000
                                 }
@@ -297,6 +411,16 @@ export default function SellerOrdersPage() {
                     )}
                 </>
             ) : null}
+
+            {toast && (
+                <CartToast
+                    key={toast.id}
+                    message={toast.message}
+                    kind={toast.kind}
+                    onClose={closeToast}
+                    duration={toast.kind === "error" ? 4000 : 2000}
+                />
+            )}
         </section>
     );
 }

@@ -198,12 +198,162 @@ export async function getSellerOrders(
                 totalPages: Math.ceil(total / limit),
             },
         })
-    }catch (error) {
-            console.error("Lấy danh sách đơn của shop thất bại:", error);
+    } catch (error) {
+        console.error("Lấy danh sách đơn của shop thất bại:", error);
 
-            res.status(500).json({
-                code: "GET_SELLER_ORDERS_FAILED",
-                message: "Không thể tải danh sách đơn hàng.",
+        res.status(500).json({
+            code: "GET_SELLER_ORDERS_FAILED",
+            message: "Không thể tải danh sách đơn hàng.",
+        });
+    }
+}
+
+export async function confirmSellerOrder(
+    req: Request<{ orderId: string }>,
+    res: Response,
+): Promise<void> {
+    const user = req.authUser;
+
+    if (!user) {
+        res.status(401).json({
+            code: "UNAUTHORIZED",
+            message: "Vui lòng đăng nhập",
+        })
+        return
+    }
+
+    const rawOrderId = req.params.orderId;
+
+    if (
+        typeof rawOrderId !== "string" ||
+        !/^[1-9]\d{0,18}$/.test(rawOrderId) ||
+        BigInt(rawOrderId) > 9223372036854775807n
+    ) {
+        res.status(400).json({
+            code: "INVALID_ORDER_ID",
+            message: "ID đơn hàng không hợp lệ.",
+        });
+        return;
+    }
+
+    const orderId = BigInt(rawOrderId);
+
+    try {
+        const shop = await prisma.shop.findUnique({
+            where: {
+                ownerId: user.id,
+            },
+            select: {
+                id: true,
+                status: true,
+            },
+        });
+
+        if (!shop) {
+            res.status(403).json({
+                code: "SHOP_REQUIRED",
+                message: "Bạn chưa sở hữu shop.",
             });
+            return;
+        }
+
+        if (shop.status !== "active") {
+            res.status(403).json({
+                code: "SHOP_NOT_ACTIVE",
+                message: "Shop hiện không được phép xác nhận đơn.",
+            });
+            return;
+        }
+
+        const updatedOrders = await prisma.order.updateManyAndReturn({
+            where: {
+                id: orderId,
+                shopId: shop.id,
+                status: "pending_confirm",
+
+                shop: {
+                    ownerId: user.id,
+                    status: "active",
+                },
+            },
+            data: {
+                status: "to_ship",
+                confirmedAt: new Date(),
+            },
+            select: {
+                id: true,
+                orderCode: true,
+                status: true,
+                confirmedAt: true,
+            },
+        });
+
+        const updatedOrder = updatedOrders[0];
+        if (updatedOrder) {
+            res.status(200).json({
+                message: "Đã xác nhận đơn hàng.",
+                alreadyConfirmed: false,
+                order: {
+                    id: updatedOrder.id.toString(),
+                    orderCode: updatedOrder.orderCode,
+                    status: updatedOrder.status,
+                    confirmedAt:
+                        updatedOrder.confirmedAt?.toISOString() ?? null,
+                },
+            });
+            return;
+        }
+        // Không cập nhật được: kiểm tra đơn trong phạm vi shop.
+        const existingOrder = await prisma.order.findFirst({
+            where: {
+                id: orderId,
+                shopId: shop.id,
+            },
+            select: {
+                id: true,
+                orderCode: true,
+                status: true,
+                confirmedAt: true,
+            },
+        });
+
+        if (!existingOrder) {
+            res.status(404).json({
+                code: "ORDER_NOT_FOUND",
+                message: "Không tìm thấy đơn hàng của shop.",
+            });
+            return;
+        }
+
+        //Đơn hàng đã chuyển qua to_ship trước đó
+        if (existingOrder.status === "to_ship") {
+            res.status(200).json({
+                message: "Đơn hàng đã được xác nhận trước đó.",
+                alreadyConfirmed: true,
+                order: {
+                    id: existingOrder.id.toString(),
+                    orderCode: existingOrder.orderCode,
+                    status: existingOrder.status,
+                    confirmedAt:
+                        existingOrder.confirmedAt?.toISOString() ?? null,
+                },
+            });
+            return;
+        }
+        res.status(409).json({
+            code: "ORDER_CONFIRM_CONFLICT",
+            message:
+                "Không thể xác nhận đơn ở trạng thái hiện tại " +
+                "hoặc quyền xử lý đã thay đổi. Vui lòng tải lại danh sách.",
+        });
+    } catch (error) {
+        console.error("Xác nhận đơn hàng thất bại:", error);
+
+        res.status(500).json({
+            code: "CONFIRM_ORDER_FAILED",
+            message:
+                "Chưa thể xác định kết quả xác nhận. " +
+                "Vui lòng tải lại danh sách hoặc thử lại.",
+        });
     }
 }

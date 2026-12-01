@@ -38,3 +38,14 @@ export type GetSellerOrdersResponse = {
         totalPages: number;
     };
 };
+
+export type ConfirmSellerOrderResponse = {
+    message: string;
+    alreadyConfirmed: boolean;
+    order: {
+        id: string;
+        orderCode: string;
+        status: "to_ship";
+        confirmedAt: string | null;
+    };
+};
