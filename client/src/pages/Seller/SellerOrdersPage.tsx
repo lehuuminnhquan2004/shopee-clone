@@ -1,14 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrderStatus } from "../../types/checkout";
-import type { GetSellerOrdersResponse, SellerOrdersQuery } from "../../types/sellerOrder";
+import type { GetSellerOrdersResponse, PreparationFilter, SellerOrdersQuery } from "../../types/sellerOrder";
 import { getApiErrorMessage } from "../../lib/api";
 import axios from "axios";
 import { confirmSellerOrder, getSellerOrders } from "../../api/sellerApi";
-import { formatVnd } from "../../lib/format";
 import "./SellerOrderPage.css"
 import { useOutletContext } from "react-router";
 import type { SellerShop } from "../../types/shop";
 import CartToast from "../../components/CartToast";
+import PrepareOrderDialog from "../../components/seller/PrepareOrderDialog";
+import SellerOrderCard from "../../components/seller/SellerOrderCard";
+
+type PreparationTab = PreparationFilter | "all";
+
+const preparationOptions: {
+    value: PreparationTab;
+    label: string;
+}[] = [
+        { value: "all", label: "Tất cả" },
+        { value: "unprocessed", label: "Chưa xử lý" },
+        { value: "processed", label: "Đã xử lý" },
+    ];
 
 const statusLabels: Record<OrderStatus, string> = {
     pending_payment: "Chờ thanh toán",
@@ -22,14 +34,9 @@ const statusLabels: Record<OrderStatus, string> = {
 };
 const statuses = Object.keys(statusLabels) as OrderStatus[];
 
-const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Asia/Ho_Chi_Minh",
-});
-
 export default function SellerOrdersPage() {
     const [status, setStatus] = useState<OrderStatus | "all">("all");
+    const [preparation, setPreparation] = useState<PreparationTab>("all");
     const [page, setPage] = useState(1);
     const [retryCount, setRetryCount] = useState(0);
 
@@ -43,6 +50,9 @@ export default function SellerOrdersPage() {
     const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
     const confirmingRef = useRef(false);
     const mountedRef = useRef(false);
+
+    //State cho dialog chuẩn bị đơn hàng shipment
+    const [preparingOrder, setPreparingOrder] = useState<{ id: string; orderCode: string; } | null>(null);
 
     const [toast, setToast] = useState<{
         id: number;
@@ -81,6 +91,9 @@ export default function SellerOrdersPage() {
                 // "all" chỉ dùng ở giao diện, không gửi lên API.
                 if (status !== "all") {
                     query.status = status;
+                }
+                if (status === "to_ship" && preparation !== "all") {
+                    query.preparation = preparation;
                 }
 
                 const result = await getSellerOrders(
@@ -123,7 +136,7 @@ export default function SellerOrdersPage() {
         void loadOrders();
 
         return () => controller.abort();
-    }, [page, status, retryCount]);
+    }, [page, status, preparation, retryCount]);
 
     //Xử lý thay đổi lọc trạng thái đơn hàng
     function handleStatusChange(nextStatus: OrderStatus | "all") {
@@ -133,7 +146,22 @@ export default function SellerOrdersPage() {
 
         setLoading(true);
         setStatus(nextStatus);
+        setPreparation("all");
+        setPage(1);
+    }
 
+    //Xử lý thay đổi lọc trạng thái đơn xử lý trong to_ship
+    function handlePreparationChange(nextPreparation: PreparationTab) {
+        if (
+            confirmingRef.current ||
+            status !== "to_ship" ||
+            nextPreparation === preparation
+        ) {
+            return;
+        }
+
+        setLoading(true);
+        setPreparation(nextPreparation);
         setPage(1);
     }
 
@@ -211,6 +239,55 @@ export default function SellerOrdersPage() {
         }
     }
 
+    ///Xử lý ấn nút chuẩn bị hàng
+    function handleOpenPrepare(orderId: string) {
+        if (
+            confirmingRef.current ||
+            loading ||
+            preparingOrder !== null ||
+            shop.status !== "active"
+        ) {
+            return;
+        }
+
+        const order = data?.orders.find((item) => item.id === orderId);
+
+        if (
+            !order ||
+            order.status !== "to_ship" ||
+            order.shipment !== null
+        ) {
+            return;
+        }
+
+        setToast(null);
+        setPreparingOrder({
+            id: order.id,
+            orderCode: order.orderCode,
+        });
+    }
+
+    //Đóng thẻ dialog chuẩn bị hàng
+    function handleDismissPrepare() {
+        setPreparingOrder(null);
+
+        setLoading(true);
+        setRetryCount((count) => count + 1);
+    }
+
+    //Xử lý thông báo khi chuẩn bị hàng
+    function handlePrepared(message: string) {
+        toastIdRef.current += 1;
+
+        setToast({
+            id: toastIdRef.current,
+            message,
+            kind: "success",
+        });
+
+        handleDismissPrepare();
+    }
+
 
     return (
         <section className="seller-orders">
@@ -243,6 +320,27 @@ export default function SellerOrdersPage() {
                         </button>
                     ))}
                 </div>
+                {status === "to_ship" && (
+                    <div
+                        className="seller-orders__filters seller-orders__preparation"
+                        role="group"
+                        aria-label="Lọc theo tiến độ chuẩn bị hàng"
+                    >
+                        {preparationOptions.map((option) => (
+                            <button
+                                key={option.value}
+                                type="button"
+                                aria-pressed={preparation === option.value}
+                                disabled={confirmingOrderId !== null}
+                                onClick={() =>
+                                    handlePreparationChange(option.value)
+                                }
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
             {loading ? (
@@ -274,105 +372,16 @@ export default function SellerOrdersPage() {
                     ) : (
                         <div className="seller-orders__list">
                             {data.orders.map((order) => (
-                                <article
+                                <SellerOrderCard
                                     key={order.id}
-                                    className="seller-panel seller-order"
-                                >
-                                    <header className="seller-order__header">
-                                        <div>
-                                            <h2>Đơn {order.orderCode}</h2>
-
-                                            <p>
-                                                Người nhận: {order.receiverName}
-                                            </p>
-
-                                            <time dateTime={order.createdAt}>
-                                                {dateFormatter.format(
-                                                    new Date(order.createdAt),
-                                                )}
-                                            </time>
-                                        </div>
-
-                                        <span className="seller-order__status">
-                                            {statusLabels[order.status]}
-                                        </span>
-                                    </header>
-
-                                    <ul className="seller-order__items">
-                                        {order.items.map((item) => (
-                                            <li
-                                                key={item.id}
-                                                className="seller-order__item"
-                                            >
-                                                {item.imageUrl ? (
-                                                    <img
-                                                        src={item.imageUrl}
-                                                        alt={item.productName}
-                                                        className="seller-order__image"
-                                                    />
-                                                ) : (
-                                                    <div className="seller-order__placeholder">
-                                                        Chưa có ảnh
-                                                    </div>
-                                                )}
-
-                                                <div className="seller-order__info">
-                                                    <h3>{item.productName}</h3>
-
-                                                    {item.modelName && (
-                                                        <p>
-                                                            Phân loại: {item.modelName}
-                                                        </p>
-                                                    )}
-
-                                                    {item.sku && (
-                                                        <p>SKU: {item.sku}</p>
-                                                    )}
-
-                                                    <p>
-                                                        {formatVnd(item.unitPrice)}
-                                                        {" × "}
-                                                        {item.quantity}
-                                                    </p>
-                                                </div>
-
-                                                <strong>
-                                                    {formatVnd(item.lineTotal)}
-                                                </strong>
-                                            </li>
-                                        ))}
-                                    </ul>
-
-                                    <footer className="seller-order__footer">
-                                        <span>Tổng thanh toán</span>
-
-                                        <strong>
-                                            {formatVnd(order.totalAmount)}
-                                        </strong>
-                                    </footer>
-                                    {order.status === "pending_confirm" && (
-                                        <div className="seller-order__actions">
-                                            <button
-                                                type="button"
-                                                className="seller-order__confirm"
-                                                onClick={() => handleConfirmOrder(order.id)}
-                                                disabled={
-                                                    confirmingOrderId !== null ||
-                                                    shop.status !== "active"
-                                                }
-                                                aria-busy={confirmingOrderId === order.id}
-                                            >
-                                                {confirmingOrderId === order.id
-                                                    ? "Đang xác nhận..."
-                                                    : "Xác nhận đơn"}
-                                            </button>
-
-                                            {shop.status !== "active" && (
-                                                <span>Shop hiện không được phép xác nhận đơn.</span>
-                                            )}
-                                        </div>
-                                    )}
-                                </article>
+                                    order={order}
+                                    statusLabel={statusLabels[order.status]}
+                                    shopActive={shop.status === "active"}
+                                    confirming={confirmingOrderId === order.id}
+                                    actionsDisabled={confirmingOrderId !== null}
+                                    onConfirm={handleConfirmOrder}
+                                    onPrepare={handleOpenPrepare}
+                                />
                             ))}
                         </div>
                     )}
@@ -411,6 +420,15 @@ export default function SellerOrdersPage() {
                     )}
                 </>
             ) : null}
+            {preparingOrder && (
+                <PrepareOrderDialog
+                    key={preparingOrder.id}
+                    orderId={preparingOrder.id}
+                    orderCode={preparingOrder.orderCode}
+                    onDismiss={handleDismissPrepare}
+                    onPrepared={handlePrepared}
+                />
+            )}
 
             {toast && (
                 <CartToast

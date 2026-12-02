@@ -1,9 +1,13 @@
 import { OrderStatus } from "../generated/prisma/enums.js";
 
+
+export type PreparationFilter = "unprocessed" | "processed";
+
 export type SellerOrdersQuery = {
     page: number;
     limit: number;
     status?: OrderStatus;
+    preparation?: PreparationFilter;
 };
 
 type ValidationResult =
@@ -85,26 +89,46 @@ export function parseSellerOrdersQuery(
         };
     }
 
-    if (input.status === undefined) {
-        return {
-            success: true,
-            data: { page, limit },
-        };
+    const data: SellerOrdersQuery = {
+        page,
+        limit,
+    };
+
+    if (input.status !== undefined) {
+        if (!isOrderStatus(input.status)) {
+            return {
+                success: false,
+                message: "Trạng thái đơn hàng không hợp lệ.",
+            };
+        }
+
+        data.status = input.status;
     }
 
-    if (!isOrderStatus(input.status)) {
-        return {
-            success: false,
-            message: "Trạng thái đơn hàng không hợp lệ.",
-        };
+    if (input.preparation !== undefined) {
+        if (
+            input.preparation !== "unprocessed" &&
+            input.preparation !== "processed"
+        ) {
+            return {
+                success: false,
+                message: "Bộ lọc chuẩn bị hàng không hợp lệ.",
+            };
+        }
+
+        if (data.status !== "to_ship") {
+            return {
+                success: false,
+                message:
+                    "Bộ lọc chuẩn bị hàng chỉ áp dụng cho đơn chờ lấy hàng.",
+            };
+        }
+
+        data.preparation = input.preparation;
     }
 
     return {
         success: true,
-        data: {
-            page,
-            limit,
-            status: input.status,
-        },
+        data,
     };
 }

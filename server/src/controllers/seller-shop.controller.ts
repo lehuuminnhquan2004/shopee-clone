@@ -106,7 +106,7 @@ export async function getSellerOrders(
             return;
         }
 
-        const { page, limit, status } = parsed.data;
+        const { page, limit, status, preparation } = parsed.data;
         const skip = (page - 1) * limit;
 
         //Thêm điều kiện shopID và status cố định,
@@ -116,6 +116,19 @@ export async function getSellerOrders(
 
         if (status !== undefined) {
             where.status = status;
+        }
+        if (preparation === "unprocessed") {
+            // Đơn chưa có shipment.
+            where.shipment = {
+                is: null,
+            };
+        } else if (preparation === "processed") {
+            // Đã chuẩn bị xong, đang chờ bàn giao.
+            where.shipment = {
+                is: {
+                    status: "created",
+                },
+            };
         }
 
         // Đếm và lấy danh sách.
@@ -163,6 +176,16 @@ export async function getSellerOrders(
                                 lineTotal: true,
                             },
                         },
+                        shipment: {
+                            select: {
+                                id: true,
+                                trackingCode: true,
+                                carrier: true,
+                                status: true,
+                                handoverMethod: true,
+                                createdAt: true,
+                            },
+                        },
                     },
                 }),
             ],
@@ -179,6 +202,17 @@ export async function getSellerOrders(
                 totalAmount: order.totalAmount.toString(),
                 createdAt: order.createdAt.toISOString(),
                 paymentMethod: order.checkout.paymentMethod,
+
+                shipment: order.shipment
+                    ? {
+                        id: order.shipment.id.toString(),
+                        trackingCode: order.shipment.trackingCode,
+                        carrier: order.shipment.carrier,
+                        status: order.shipment.status,
+                        handoverMethod: order.shipment.handoverMethod,
+                        createdAt: order.shipment.createdAt.toISOString(),
+                    }
+                    : null,
 
                 items: order.items.map((item) => ({
                     id: item.id.toString(),

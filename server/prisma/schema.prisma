@@ -334,6 +334,7 @@ model UserAddress {
   addressDetail String      @map("address_detail") @db.VarChar(255)
   addressType   AddressType @default(home) @map("address_type")
   isDefault     Boolean     @default(false) @map("is_default")
+  isPickupAddress Boolean @default(false) @map("is_pickup_address")
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt     DateTime?   @map("deleted_at") @db.Timestamptz(3)
@@ -443,7 +444,8 @@ model Order {
   user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   shop     Shop     @relation(fields: [shopId], references: [id], onDelete: Restrict)
 
-  items OrderItem[]
+  items    OrderItem[]
+  shipment Shipment?
 
   @@unique([checkoutId, shopId], map: "uq_orders_checkout_shop")
   @@index([userId, status, createdAt], map: "idx_orders_user")
@@ -478,4 +480,48 @@ model OrderItem {
   @@index([productId], map: "idx_oi_product")
   @@index([modelId], map: "idx_oi_model")
   @@map("order_items")
+}
+
+enum ShipmentStatus {
+  created // shop đã chuẩn bị hàng, chờ lấy
+  picked_up // đơn vị vận chuyển đã lấy
+  in_transit // đang vận chuyển
+  delivered // giao thành công
+  failed // giao thất bại
+  returned // đã hoàn về shop
+  cancelled // hủy trước khi lấy hàng
+}
+
+enum HandoverMethod {
+  pickup // đơn vị vận chuyển đến lấy
+  drop_off // shop mang ra bưu cục
+}
+
+model Shipment {
+  id      BigInt @id @default(autoincrement())
+  orderId BigInt @unique @map("order_id")
+
+  trackingCode   String         @unique @map("tracking_code")
+  carrier        String
+  status         ShipmentStatus @default(created)
+  handoverMethod HandoverMethod @map("handover_method")
+
+  pickupAddress      String? @map("pickup_address")
+  pickupContactName  String? @map("pickup_contact_name") @db.VarChar(100)
+  pickupContactPhone String? @map("pickup_contact_phone") @db.VarChar(20)
+  failureReason      String? @map("failure_reason")
+
+  // Lịch hẹn lấy hàng.
+  pickupAt DateTime? @map("pickup_at") @db.Timestamptz(3)
+
+  // Thời điểm thực tế.
+  pickedUpAt  DateTime? @map("picked_up_at") @db.Timestamptz(3)
+  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@map("shipments")
 }

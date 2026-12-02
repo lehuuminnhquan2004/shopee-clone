@@ -1,4 +1,7 @@
 import type { OrderStatus, PaymentMethod } from "./checkout";
+import type { ShipmentSummary } from "./shipment";
+
+export type PreparationFilter = "unprocessed" | "processed";
 
 //1 Dòng item trong order
 export type SellerOrderItem = {
@@ -22,11 +25,13 @@ export type SellerOrder = {
     createdAt: string;
     paymentMethod: PaymentMethod;
     items: SellerOrderItem[];
+    shipment: ShipmentSummary | null;
 };
 export type SellerOrdersQuery = {
     page?: number;
     limit?: number;
     status?: OrderStatus;
+    preparation?: PreparationFilter;
 };
 
 export type GetSellerOrdersResponse = {
