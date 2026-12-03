@@ -19,16 +19,19 @@ import AddressPage from './components/UserLayout/AddressPage/AddressPage'
 import CheckoutPage from './pages/CheckoutPage'
 import SellerLayout from './components/seller/SellerLayout'
 import SellerOrdersPage from './pages/Seller/SellerOrdersPage'
+import RequireAdmin from './auth/RequireAdmin'
+import SimulatedShippingPage from './pages/Admin/SimulatedShippingPage'
 
 function App() {
   const [searchTerm, setSearchTerm] = useState('');
 
   const { pathname, search } = useLocation();
   const isAuthPage = ['/auth', '/auth/'].includes(pathname);
-  const isSellerPage =
-    pathname === "/seller" || pathname.startsWith("/seller/");
+  const isSellerPage = pathname === "/seller" || pathname.startsWith("/seller/");
+  const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
 
-  const usesBuyerLayout = !isAuthPage && !isSellerPage;
+
+  const usesBuyerLayout = !isAuthPage && !isSellerPage &&!isAdminPage;
   return (
     <>
       {usesBuyerLayout && (
@@ -67,6 +70,12 @@ function App() {
               <Route path="orders" element={<SellerOrdersPage />} />
             </Route>
 
+          </Route>
+          <Route element={<RequireAdmin />}>
+            <Route
+              path="/admin/simulated-shipping"
+              element={<SimulatedShippingPage />}
+            />
           </Route>
           <Route
             path="*"

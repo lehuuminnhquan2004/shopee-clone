@@ -1,0 +1,280 @@
+.simulated-shipping-page {
+    min-height: 100vh;
+    background: #f5f5f5;
+    color: #333;
+    line-height: 1.6;
+}
+
+.simulated-shipping-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    min-height: 64px;
+    padding: 12px 24px;
+    background: #fff;
+    border-bottom: 1px solid #e8e8e8;
+}
+
+.simulated-shipping-header a {
+    color: #0073d1;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.simulated-shipping-header a:hover {
+    text-decoration: underline;
+}
+
+.simulated-shipping-header p {
+    margin: 0;
+    color: #666;
+    overflow-wrap: anywhere;
+}
+
+.simulated-shipping-content {
+    width: 100%;
+    max-width: 1200px;
+    margin-inline: auto;
+    padding: 32px 24px;
+}
+
+.simulated-shipping-content h1 {
+    margin: 0 0 8px;
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.simulated-shipping-description {
+    margin: 0;
+    color: #666;
+}
+
+.simulated-shipping-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-block: 24px 16px;
+}
+
+.simulated-shipping-toolbar button,
+.simulated-shipping-pagination button {
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fff;
+    color: #333;
+    font: inherit;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.simulated-shipping-toolbar button {
+    border-color: #008cff;
+    background: #008cff;
+    color: #fff;
+}
+
+.simulated-shipping-toolbar button:not(:disabled):hover {
+    border-color: #0073d1;
+    background: #0073d1;
+}
+
+/* Giữ màu nút tải lại ổn định trong lúc chờ API. */
+.simulated-shipping-toolbar button:disabled {
+    cursor: not-allowed;
+}
+
+.simulated-shipping-page button:focus-visible,
+.simulated-shipping-header a:focus-visible {
+    outline: 2px solid #0073d1;
+    outline-offset: 3px;
+}
+
+.simulated-shipping-count {
+    margin: 0 0 16px;
+    color: #666;
+}
+
+.simulated-shipping-count strong {
+    color: #0073d1;
+}
+
+.simulated-shipping-list {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.simulated-shipping-list>li {
+    min-width: 0;
+}
+
+.simulated-shipping-card {
+    padding: 24px;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 5%);
+}
+
+.simulated-shipping-card h2 {
+    margin: 0 0 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #eee;
+    color: #0073d1;
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.simulated-shipping-card dl {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 12px 24px;
+    margin: 0;
+}
+
+.simulated-shipping-card dt {
+    color: #666;
+}
+
+.simulated-shipping-card dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.simulated-shipping-message {
+    margin: 0;
+    padding: 32px 24px;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    background: #fff;
+    color: #666;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.simulated-shipping-message--error {
+    border-color: #f3c8c8;
+    background: #fff5f5;
+    color: #b42318;
+}
+
+.simulated-shipping-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.simulated-shipping-pagination button:not(:disabled):hover {
+    border-color: #008cff;
+    color: #0073d1;
+}
+
+.simulated-shipping-pagination button:disabled {
+    background: #f5f5f5;
+    color: #999;
+    cursor: not-allowed;
+}
+
+.simulated-shipping-card__actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #eee;
+}
+
+.simulated-shipping-card__pickup {
+    min-width: 160px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid #008cff;
+    border-radius: 4px;
+    background: #008cff;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+.simulated-shipping-card__pickup:not(:disabled):hover {
+    border-color: #0073d1;
+    background: #0073d1;
+}
+
+/* Giữ màu nút ổn định khi đang xử lý. */
+.simulated-shipping-card__pickup:disabled {
+    cursor: not-allowed;
+}
+
+.simulated-shipping-notice {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border: 1px solid;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+}
+
+.simulated-shipping-notice--success {
+    border-color: #b7dfc5;
+    background: #f0faf3;
+    color: #226c3c;
+}
+
+.simulated-shipping-notice--error {
+    border-color: #f3c8c8;
+    background: #fff5f5;
+    color: #b42318;
+}
+
+@media (max-width: 600px) {
+    .simulated-shipping-header {
+        padding: 12px 16px;
+    }
+
+    .simulated-shipping-content {
+        padding: 24px 16px;
+    }
+
+    .simulated-shipping-content h1 {
+        font-size: 1.25rem;
+    }
+
+    .simulated-shipping-card {
+        padding: 16px;
+    }
+
+    .simulated-shipping-card dl {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+
+    .simulated-shipping-card dd+dt {
+        margin-top: 12px;
+    }
+
+    .simulated-shipping-toolbar button {
+        width: 100%;
+    }
+
+    .simulated-shipping-pagination {
+        justify-content: center;
+    }
+
+    .simulated-shipping-message {
+        padding: 24px 16px;
+    }
+
+    .simulated-shipping-card__pickup {
+        width: 100%;
+    }
+}
