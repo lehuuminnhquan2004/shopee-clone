@@ -517,6 +517,7 @@ model Shipment {
   // Thời điểm thực tế.
   pickedUpAt  DateTime? @map("picked_up_at") @db.Timestamptz(3)
   deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(3)
+  proofImageUrl String?   @map("proof_image_url") @db.VarChar(500)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
