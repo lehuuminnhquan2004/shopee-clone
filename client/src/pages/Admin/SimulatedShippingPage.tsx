@@ -2,24 +2,34 @@ import { Link } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import { getApiErrorMessage } from "../../lib/api";
 import axios from "axios";
-import { getPendingShipments, pickupSimulatedShipment } from "../../api/simulatedShippingApi";
+import { getPendingShipments, getShippingShipments, pickupSimulatedShipment } from "../../api/simulatedShippingApi";
 import { useEffect, useRef, useState } from "react";
-import type { GetPendingShipmentsResponse } from "../../types/simulatedShipping";
+import type { GetPendingShipmentsResponse, GetShippingShipmentsResponse, ShippingShipment } from "../../types/simulatedShipping";
+import PendingShipmentCard from "../../components/admin/PendingShipmentCard";
+import ShippingShipmentCard from "../../components/admin/ShippingShipmentCard";
 import "./SimulatedShippingPage.css";
+import DeliveryProofDialog from "../../components/admin/DeliveryProofDialog";
+
+type ShipmentTab = "pending" | "shipping";
+
+type ShipmentListData =
+    | (GetPendingShipmentsResponse & { kind: "pending" })
+    | (GetShippingShipmentsResponse & { kind: "shipping" });
 
 export default function SimulatedShippingPage() {
     const { session } = useAuth();
 
+    const [tab, setTab] = useState<ShipmentTab>("pending");
     const [page, setPage] = useState(1);
     const [reloadCount, setReloadCount] = useState(0);
-    const [data, setData] = useState<GetPendingShipmentsResponse | null>(null);
+    const [data, setData] = useState<ShipmentListData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     //Xử lý lấy hàng từ dvvc
     const [receivingShipmentId, setReceivingShipmentId] = useState<string | null>(null);
 
-    const [pickupNotice, setPickupNotice] = useState<{
+    const [actionNotice, setActionNotice] = useState<{
         kind: "success" | "error";
         message: string;
     } | null>(null);
@@ -35,6 +45,10 @@ export default function SimulatedShippingPage() {
         };
     }, []);
 
+    const [deliveryTarget, setDeliveryTarget] = useState<Pick<ShippingShipment, "id" | "trackingCode"> | null>(null);
+
+    const actionsLocked = receivingShipmentId !== null || deliveryTarget !== null;
+
     useEffect(() => {
         const controller = new AbortController();
 
@@ -44,10 +58,16 @@ export default function SimulatedShippingPage() {
             setData(null);
 
             try {
-                const result = await getPendingShipments(
-                    { page, limit: 20 },
-                    controller.signal,
-                );
+                const query = { page, limit: 20 };
+                const result: ShipmentListData = tab === "pending"
+                    ? {
+                        ...(await getPendingShipments(query, controller.signal)),
+                        kind: "pending",
+                    }
+                    : {
+                        ...(await getShippingShipments(query, controller.signal)),
+                        kind: "shipping",
+                    };
 
                 if (controller.signal.aborted) return;
 
@@ -87,10 +107,27 @@ export default function SimulatedShippingPage() {
         void loadShipments();
 
         return () => controller.abort();
-    }, [page, reloadCount]);
+    }, [page, reloadCount, tab]);
+
+    function handleTabChange(nextTab: ShipmentTab) {
+        if (nextTab === tab
+            || receivingRef.current
+            || deliveryTarget !== null
+        ) return;
+
+        setLoading(true);
+        setError(null);
+        setData(null);
+        setActionNotice(null);
+        setPage(1);
+        setTab(nextTab);
+    }
 
     function handleReload() {
-        if (loading || receivingRef.current) return;
+        if (loading ||
+            receivingRef.current ||
+            deliveryTarget !== null
+        ) return;
 
         setLoading(true);
         setReloadCount((count) => count + 1);
@@ -100,6 +137,7 @@ export default function SimulatedShippingPage() {
         if (
             loading ||
             receivingRef.current ||
+            deliveryTarget !== null ||
             !data ||
             nextPage === page ||
             nextPage < 1 ||
@@ -115,25 +153,30 @@ export default function SimulatedShippingPage() {
 
     //Xử lý dơn vị vs lấy hàng
     async function handlePickup(shipmentId: string) {
-        if (loading || receivingRef.current) return;
+        if (
+            tab !== "pending" ||
+            loading ||
+            receivingRef.current ||
+            deliveryTarget !== null
+        ) return;
 
         receivingRef.current = true;
         setReceivingShipmentId(shipmentId);
-        setPickupNotice(null);
+        setActionNotice(null);
 
         try {
             const result = await pickupSimulatedShipment(shipmentId);
 
             if (!mountedRef.current) return;
 
-            setPickupNotice({
+            setActionNotice({
                 kind: "success",
                 message: result.message,
             });
         } catch (error) {
             if (!mountedRef.current) return;
 
-            setPickupNotice({
+            setActionNotice({
                 kind: "error",
                 message: getApiErrorMessage(
                     error,
@@ -155,6 +198,43 @@ export default function SimulatedShippingPage() {
         }
     }
 
+    function handleOpenDelivery(shipment: ShippingShipment) {
+        if (
+            tab !== "shipping" ||
+            loading ||
+            receivingRef.current ||
+            deliveryTarget !== null
+        ) {
+            return;
+        }
+
+        setActionNotice(null);
+
+        setDeliveryTarget({
+            id: shipment.id,
+            trackingCode: shipment.trackingCode,
+        });
+    }
+
+    function handleDismissDelivery() {
+        setDeliveryTarget(null);
+
+        // Request trước đó có thể đã thành công nhưng client bị timeout.
+        setLoading(true);
+        setReloadCount((count) => count + 1);
+    }
+
+    function handleDelivered(message: string) {
+        setActionNotice({
+            kind: "success",
+            message,
+        });
+
+        setDeliveryTarget(null);
+        setLoading(true);
+        setReloadCount((count) => count + 1);
+    }
+
     return (
         <div className="simulated-shipping-page">
             <header className="simulated-shipping-header">
@@ -168,30 +248,47 @@ export default function SimulatedShippingPage() {
                 </h1>
 
                 <p className="simulated-shipping-description">
-                    Quản lý vận đơn đang chờ bàn giao và xác nhận
-                    đơn vị vận chuyển đã nhận hàng.
+                    Quản lý vận đơn chờ nhận hàng và đang giao đến người nhận.
                 </p>
+                <div className="simulated-shipping-tabs" role="group" aria-label="Nhóm vận đơn">
+                    <button
+                        type="button"
+                        aria-pressed={tab === "pending"}
+                        disabled={actionsLocked}
+                        onClick={() => handleTabChange("pending")}
+                    >
+                        Chờ nhận hàng
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={tab === "shipping"}
+                        disabled={actionsLocked}
+                        onClick={() => handleTabChange("shipping")}
+                    >
+                        Đang giao
+                    </button>
+                </div>
                 <div className="simulated-shipping-toolbar">
                     <button
                         type="button"
                         onClick={handleReload}
-                        disabled={loading || receivingShipmentId !== null}
+                        disabled={loading || actionsLocked}
                     >
                         Tải lại danh sách
                     </button>
                 </div>
 
-                {pickupNotice && (
+                {actionNotice && (
                     <p
                         className={
                             "simulated-shipping-notice " +
-                            (pickupNotice.kind === "error"
+                            (actionNotice.kind === "error"
                                 ? "simulated-shipping-notice--error"
                                 : "simulated-shipping-notice--success")
                         }
-                        role={pickupNotice.kind === "error" ? "alert" : "status"}
+                        role={actionNotice.kind === "error" ? "alert" : "status"}
                     >
-                        {pickupNotice.message}
+                        {actionNotice.message}
                     </p>
                 )}
 
@@ -202,79 +299,35 @@ export default function SimulatedShippingPage() {
                 ) : data ? (
                     <>
                         <p className="simulated-shipping-count">
-                            Có <strong>{data.pagination.total}</strong> vận đơn
-                            chờ nhận hàng.
+                            Có <strong>{data.pagination.total}</strong>{" "}
+                            vận đơn {data.kind === "pending" ? "chờ nhận hàng" : "đang giao"}.
                         </p>
 
                         {data.shipments.length === 0 ? (
-                            <p className="simulated-shipping-message">Hiện không có vận đơn nào đang chờ nhận hàng.</p>
+                            <p className="simulated-shipping-message">
+                                {data.kind === "pending"
+                                    ? "Hiện không có vận đơn nào đang chờ nhận hàng."
+                                    : "Hiện không có vận đơn nào đang giao."}
+                            </p>
                         ) : (
                             <>
                                 <ul className="simulated-shipping-list">
-                                    {data.shipments.map((shipment) => (
+                                    {data.kind === "pending" ? data.shipments.map((shipment) => (
                                         <li key={shipment.id}>
-                                            <article className="simulated-shipping-card">
-                                                <h2>{shipment.trackingCode}</h2>
-
-                                                <dl>
-                                                    <dt>Mã đơn hàng</dt>
-                                                    <dd>{shipment.order.orderCode}</dd>
-
-                                                    <dt>Shop</dt>
-                                                    <dd>{shipment.order.shop.name}</dd>
-
-                                                    <dt>Cách bàn giao</dt>
-                                                    <dd>
-                                                        {shipment.handoverMethod === "pickup"
-                                                            ? "Đến lấy tại shop"
-                                                            : "Shop gửi tại bưu cục"}
-                                                    </dd>
-
-                                                    <dt>Thời gian chuẩn bị xong</dt>
-                                                    <dd>
-                                                        <time dateTime={shipment.createdAt}>
-                                                            {new Date(
-                                                                shipment.createdAt,
-                                                            ).toLocaleString("vi-VN")}
-                                                        </time>
-                                                    </dd>
-
-                                                    {shipment.handoverMethod === "pickup" && (
-                                                        <>
-                                                            <dt>Người bàn giao</dt>
-                                                            <dd>
-                                                                {shipment.pickupContactName ??
-                                                                    "Chưa có thông tin"}
-                                                            </dd>
-
-                                                            <dt>Số điện thoại</dt>
-                                                            <dd>
-                                                                {shipment.pickupContactPhone ??
-                                                                    "Chưa có thông tin"}
-                                                            </dd>
-
-                                                            <dt>Địa chỉ lấy hàng</dt>
-                                                            <dd>
-                                                                {shipment.pickupAddress ??
-                                                                    "Chưa có thông tin"}
-                                                            </dd>
-                                                        </>
-                                                    )}
-                                                </dl>
-                                                <div className="simulated-shipping-card__actions">
-                                                    <button
-                                                        type="button"
-                                                        className="simulated-shipping-card__pickup"
-                                                        disabled={loading || receivingShipmentId !== null}
-                                                        onClick={() => void handlePickup(shipment.id)}
-                                                        aria-label={`Xác nhận đã nhận hàng cho vận đơn ${shipment.trackingCode}`}
-                                                    >
-                                                        {receivingShipmentId === shipment.id
-                                                            ? "Đang xác nhận..."
-                                                            : "Đã nhận hàng"}
-                                                    </button>
-                                                </div>
-                                            </article>
+                                            <PendingShipmentCard
+                                                shipment={shipment}
+                                                receiving={receivingShipmentId === shipment.id}
+                                                actionsDisabled={loading || actionsLocked}
+                                                onPickup={handlePickup}
+                                            />
+                                        </li>
+                                    )) : data.shipments.map((shipment) => (
+                                        <li key={shipment.id}>
+                                            <ShippingShipmentCard
+                                                shipment={shipment}
+                                                actionsDisabled={loading || actionsLocked}
+                                                onDeliver={handleOpenDelivery}
+                                            />
                                         </li>
                                     ))}
                                 </ul>
@@ -284,7 +337,7 @@ export default function SimulatedShippingPage() {
                                         type="button"
                                         disabled={
                                             loading ||
-                                            receivingShipmentId !== null ||
+                                            actionsLocked ||
                                             page <= 1
                                         }
                                         onClick={() => handlePageChange(page - 1)}
@@ -303,7 +356,7 @@ export default function SimulatedShippingPage() {
                                         type="button"
                                         disabled={
                                             loading ||
-                                            receivingShipmentId !== null ||
+                                            actionsLocked ||
                                             page >= data.pagination.totalPages ||
                                             page >= 100000
                                         }
@@ -317,6 +370,15 @@ export default function SimulatedShippingPage() {
                     </>
                 ) : null}
             </section>
+            {deliveryTarget && (
+                <DeliveryProofDialog
+                    key={deliveryTarget.id}
+                    shipmentId={deliveryTarget.id}
+                    trackingCode={deliveryTarget.trackingCode}
+                    onDismiss={handleDismissDelivery}
+                    onDelivered={handleDelivered}
+                />
+            )}
         </div>
     );
 }

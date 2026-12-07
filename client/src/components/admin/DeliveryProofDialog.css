@@ -1,0 +1,141 @@
+.delivery-proof-dialog {
+    width: min(560px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 24px;
+    overflow-y: auto;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    background: #fff;
+    color: #333;
+    line-height: 1.6;
+    box-shadow: 0 12px 40px rgb(0 0 0 / 20%);
+}
+
+.delivery-proof-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.delivery-proof-dialog h2 {
+    margin: 0 0 12px;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.delivery-proof-dialog__tracking {
+    margin: 0 0 20px;
+    overflow-wrap: anywhere;
+}
+
+.delivery-proof-dialog label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+.delivery-proof-dialog input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.delivery-proof-dialog input::file-selector-button {
+    margin-right: 12px;
+    padding: 6px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #f5f5f5;
+    color: #333;
+    font: inherit;
+    cursor: pointer;
+}
+
+.delivery-proof-dialog__hint {
+    margin: 8px 0 16px;
+    color: #666;
+    font-size: 0.875rem;
+}
+
+.delivery-proof-dialog__preview {
+    margin: 0 0 16px;
+}
+
+.delivery-proof-dialog__preview img {
+    display: block;
+    width: 100%;
+    max-height: 300px;
+    object-fit: contain;
+    border: 1px solid #eee;
+    border-radius: 4px;
+    background: #f5f5f5;
+}
+
+.delivery-proof-dialog__preview figcaption {
+    margin-top: 8px;
+    color: #666;
+    overflow-wrap: anywhere;
+}
+
+.delivery-proof-dialog__error {
+    margin: 0 0 16px;
+    padding: 12px;
+    border: 1px solid #f3c8c8;
+    border-radius: 4px;
+    background: #fff5f5;
+    color: #b42318;
+    overflow-wrap: anywhere;
+}
+
+.delivery-proof-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.delivery-proof-dialog__actions button {
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fff;
+    color: #333;
+    font: inherit;
+    cursor: pointer;
+}
+
+.delivery-proof-dialog__actions .delivery-proof-dialog__submit {
+    border-color: #008cff;
+    background: #008cff;
+    color: #fff;
+}
+
+.delivery-proof-dialog__submit:not(:disabled):hover {
+    border-color: #0073d1;
+    background: #0073d1;
+}
+
+.delivery-proof-dialog button:disabled {
+    cursor: not-allowed;
+}
+
+.delivery-proof-dialog button:focus-visible,
+.delivery-proof-dialog input:focus-visible {
+    outline: 2px solid #0073d1;
+    outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+    .delivery-proof-dialog {
+        padding: 16px;
+    }
+
+    .delivery-proof-dialog__actions button {
+        flex: 1;
+    }
+}

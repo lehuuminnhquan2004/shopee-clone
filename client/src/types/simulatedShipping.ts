@@ -1,4 +1,4 @@
-import type { ShipmentSummary } from "./shipment";
+import type { HandoverMethod, ShipmentSummary } from "./shipment";
 
 export type PendingShipmentsQuery = {
     page?: number;
@@ -44,5 +44,61 @@ export type PickupShipmentResponse = {
         orderCode: string;
         status: "shipping";
         shippedAt: string | null;
+    };
+};
+
+export type ShippingShipmentsQuery = {
+    page?: number;
+    limit?: number;
+};
+
+export type ShippingShipment = {
+    id: string;
+    trackingCode: string;
+    carrier: string;
+    status: "picked_up" | "in_transit";
+    handoverMethod: HandoverMethod;
+    pickedUpAt: string | null;
+    order: {
+        id: string;
+        orderCode: string;
+        status: "shipping";
+        receiverName: string;
+        receiverPhone: string;
+        shippingAddress: string;
+        shop: {
+            id: string;
+            name: string;
+        };
+    };
+};
+
+export type GetShippingShipmentsResponse = {
+    shipments: ShippingShipment[];
+    pagination: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+    };
+};
+
+export type DeliverShipmentResponse = {
+    message: string;
+    reused: boolean;
+    shipment: {
+        id: string;
+        trackingCode: string;
+        status: "delivered";
+        deliveredAt: string | null;
+
+        // Khóa file riêng trên server, chưa phải URL hiển thị ảnh.
+        proofImageUrl: string | null;
+    };
+    order: {
+        id: string;
+        orderCode: string;
+        status: "delivered" | "completed";
+        deliveredAt: string | null;
     };
 };
