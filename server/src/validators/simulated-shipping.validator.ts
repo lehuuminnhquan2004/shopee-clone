@@ -1,12 +1,12 @@
 
 
-export type PendingShipmentsQuery = {
+export type ShipmentsPaginationQuery = {
     page: number;
     limit: number;
 };
 
 type ValidationResult =
-    | { success: true; data: PendingShipmentsQuery }
+    | { success: true; data: ShipmentsPaginationQuery }
     | { success: false; message: string };
 
 function parsePositiveInteger(
@@ -34,7 +34,7 @@ function parsePositiveInteger(
     return number;
 }
 
-export function parsePendingShipmentsQuery(
+export function parseShipmentsPaginationQuery(
     query: unknown,
 ): ValidationResult {
     if (

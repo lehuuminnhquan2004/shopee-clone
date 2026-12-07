@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import {
-    parsePendingShipmentsQuery,
+    parseShipmentsPaginationQuery,
 } from "../validators/simulated-shipping.validator.js";
 import { confirmSimulatedDelivery, confirmSimulatedPickup } from "../services/simulated-shipping.service.js";
 import { ShipmentError } from "../services/shipment.service.js";
@@ -13,7 +13,7 @@ export async function getPendingShipments(
     req: Request,
     res: Response,
 ): Promise<void> {
-    const parsed = parsePendingShipmentsQuery(req.query);
+    const parsed = parseShipmentsPaginationQuery(req.query);
 
     if (!parsed.success) {
         res.status(400).json({
@@ -271,4 +271,116 @@ export async function deliverSimulatedShipment(
         shipment: result.shipment,
         order: result.order,
     });
+}
+
+//lấy danh sách đơn đang giao
+export async function getShippingShipments(
+    req: Request,
+    res: Response,
+): Promise<void> {
+    const parsed = parseShipmentsPaginationQuery(req.query);
+
+    if (!parsed.success) {
+        res.status(400).json({
+            code: "INVALID_SHIPMENT_QUERY",
+            message: parsed.message,
+        });
+        return;
+    }
+
+    const { page, limit } = parsed.data;
+
+    const where: Prisma.ShipmentWhereInput = {
+        carrier: "SIMULATED",
+        status: {
+            in: ["picked_up", "in_transit"],
+        },
+        order: {
+            is: {
+                status: "shipping",
+            },
+        },
+    };
+
+    try {
+        const [total, shipments] = await prisma.$transaction(
+            [
+                prisma.shipment.count({ where }),
+
+                prisma.shipment.findMany({
+                    where,
+                    skip: (page - 1) * limit,
+                    take: limit,
+                    orderBy: [
+                        { pickedUpAt: "asc" },
+                        { id: "asc" },
+                    ],
+                    select: {
+                        id: true,
+                        trackingCode: true,
+                        carrier: true,
+                        status: true,
+                        handoverMethod: true,
+                        pickedUpAt: true,
+                        order: {
+                            select: {
+                                id: true,
+                                orderCode: true,
+                                status: true,
+                                receiverName: true,
+                                receiverPhone: true,
+                                shippingAddress: true,
+                                shop: {
+                                    select: {
+                                        id: true,
+                                        name: true,
+                                    },
+                                },
+                            },
+                        },
+                    },
+                }),
+            ],
+            {
+                isolationLevel: "RepeatableRead",
+            },
+        );
+
+        res.status(200).json({
+            shipments: shipments.map((shipment) => ({
+                id: shipment.id.toString(),
+                trackingCode: shipment.trackingCode,
+                carrier: shipment.carrier,
+                status: shipment.status,
+                handoverMethod: shipment.handoverMethod,
+                pickedUpAt:
+                    shipment.pickedUpAt?.toISOString() ?? null,
+                order: {
+                    id: shipment.order.id.toString(),
+                    orderCode: shipment.order.orderCode,
+                    status: shipment.order.status,
+                    receiverName: shipment.order.receiverName,
+                    receiverPhone: shipment.order.receiverPhone,
+                    shippingAddress: shipment.order.shippingAddress,
+                    shop: {
+                        id: shipment.order.shop.id.toString(),
+                        name: shipment.order.shop.name,
+                    },
+                },
+            })),
+            pagination: {
+                page,
+                limit,
+                total,
+                totalPages: Math.ceil(total / limit),
+            },
+        });
+    } catch (error) {
+        console.error("Lấy vận đơn đang giao thất bại:", error);
+
+        res.status(500).json({
+            code: "GET_SHIPPING_SHIPMENTS_FAILED",
+            message: "Không thể tải danh sách vận đơn đang giao.",
+        });
+    }
 }
