@@ -4,8 +4,10 @@ import { prisma } from "../lib/prisma.js";
 import {
     parsePendingShipmentsQuery,
 } from "../validators/simulated-shipping.validator.js";
-import { confirmSimulatedPickup } from "../services/simulated-shipping.service.js";
+import { confirmSimulatedDelivery, confirmSimulatedPickup } from "../services/simulated-shipping.service.js";
 import { ShipmentError } from "../services/shipment.service.js";
+import { compressDeliveryProof } from "../lib/compressDeliveryProof.js";
+import { removeDeliveryProofSafely, saveDeliveryProof } from "../lib/deliveryProofStorage.js";
 
 export async function getPendingShipments(
     req: Request,
@@ -164,4 +166,109 @@ export async function pickupSimulatedShipment(
                 "Vui lòng tải lại hoặc thử lại với cùng vận đơn.",
         });
     }
+}
+
+//Giao hàng thành công
+export async function deliverSimulatedShipment(
+    req: Request<{ shipmentId: string }>,
+    res: Response,
+): Promise<void> {
+    // Route phải chạy validateDeliveryShipmentId trước controller.
+    const shipmentId = BigInt(req.params.shipmentId);
+    const file = req.file;
+
+    if (!file) {
+        res.status(400).json({
+            code: "PROOF_IMAGE_REQUIRED",
+            message: "Vui lòng gửi một ảnh JPEG, PNG hoặc WebP bằng field proofImage.",
+        });
+        return;
+    }
+
+    let compressedImage: Buffer;
+
+    try {
+        compressedImage = await compressDeliveryProof(file.buffer);
+    } catch (error) {
+        console.error("Xử lý ảnh giao hàng thất bại:", error);
+
+        res.status(400).json({
+            code: "INVALID_PROOF_IMAGE",
+            message:
+                "Không thể xử lý ảnh. Hãy chọn ảnh tĩnh JPEG, PNG " +
+                "hoặc WebP không quá 20 MB và 40 megapixel.",
+        });
+        return;
+    }
+
+    let proofImageKey: string;
+
+    try {
+        proofImageKey = await saveDeliveryProof(compressedImage);
+    } catch (error) {
+        console.error("Lưu ảnh giao hàng thất bại:", error);
+
+        res.status(500).json({
+            code: "SAVE_PROOF_IMAGE_FAILED",
+            message: "Không thể lưu ảnh giao hàng. Vui lòng thử lại.",
+        });
+        return;
+    }
+
+    let result: Awaited<ReturnType<typeof confirmSimulatedDelivery>>;
+
+    try {
+        result = await confirmSimulatedDelivery(
+            shipmentId,
+            proofImageKey,
+        );
+    } catch (error) {
+        if (error instanceof ShipmentError) {
+            // Các ShipmentError hiện tại được ném trước phần UPDATE.
+            // Ảnh mới chưa được gắn vào vận đơn.
+            await removeDeliveryProofSafely(proofImageKey);
+
+            res.status(error.status).json({
+                code: error.code,
+                message: error.message,
+            });
+            return;
+        }
+
+        // Có thể chưa xác định được kết quả commit.
+        // Giữ ảnh để tránh xóa file mà database đã tham chiếu.
+        console.error(
+            "Chưa xác định được kết quả giao hàng:",
+            {
+                shipmentId: shipmentId.toString(),
+                proofImageKey,
+            },
+            error,
+        );
+
+        res.status(500).json({
+            code: "CONFIRM_DELIVERY_FAILED",
+            message:
+                "Chưa thể xác định kết quả giao hàng. " +
+                "Vui lòng tải lại hoặc thử lại với cùng vận đơn.",
+        });
+        return;
+    }
+
+    // Request lặp: giữ ảnh cũ, dọn ảnh mới không được sử dụng.
+    if (
+        result.reused &&
+        result.shipment.proofImageUrl !== proofImageKey
+    ) {
+        await removeDeliveryProofSafely(proofImageKey);
+    }
+
+    res.status(200).json({
+        message: result.reused
+            ? "Vận đơn đã được xác nhận giao thành công trước đó."
+            : "Đã xác nhận giao hàng thành công.",
+        reused: result.reused,
+        shipment: result.shipment,
+        order: result.order,
+    });
 }
