@@ -126,6 +126,8 @@ model Shop {
   owner   User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   product Product[]
   orders  Order[]
+  wallet      ShopWallet?
+  settlements OrderSettlement[]
 
   @@map("shops")
 }
@@ -446,7 +448,9 @@ model Order {
 
   items    OrderItem[]
   shipment Shipment?
+  settlement OrderSettlement?
 
+  @@index([status, deliveredAt, id], map: "idx_orders_auto_complete")
   @@unique([checkoutId, shopId], map: "uq_orders_checkout_shop")
   @@index([userId, status, createdAt], map: "idx_orders_user")
   @@index([shopId, status, createdAt], map: "idx_orders_shop")
@@ -525,4 +529,45 @@ model Shipment {
   order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
 
   @@map("shipments")
+}
+
+
+enum SettlementSource {
+  buyer
+  system
+}
+
+model ShopWallet {
+  shopId  BigInt @id @map("shop_id")
+  balance BigInt @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Restrict)
+
+  @@map("shop_wallets")
+}
+
+model OrderSettlement {
+  id      BigInt @id @default(autoincrement())
+  orderId BigInt @unique @map("order_id")
+  shopId  BigInt @map("shop_id")
+
+  // Tiền sản phẩm sau voucher shop, trước phí sàn.
+  grossAmount BigInt @map("gross_amount")
+
+  // Basis points: 500 / 10000 = 5%.
+  feeRateBps  Int    @map("fee_rate_bps")
+  platformFee BigInt @map("platform_fee")
+  netAmount   BigInt @map("net_amount")
+
+  source    SettlementSource
+  settledAt DateTime @default(now()) @map("settled_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  shop  Shop  @relation(fields: [shopId], references: [id], onDelete: Restrict)
+
+  @@index([shopId, settledAt, id], map: "idx_settlements_shop")
+  @@map("order_settlements")
 }

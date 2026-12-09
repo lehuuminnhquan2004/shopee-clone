@@ -335,6 +335,12 @@ export async function confirmSimulatedDelivery(
                             status: true,
                             shippedAt: true,
                             deliveredAt: true,
+                            paidAt: true,
+                            checkout: {
+                                select: {
+                                    paymentMethod: true,
+                                }
+                            }
                         },
                     },
                 },
@@ -410,6 +416,10 @@ export async function confirmSimulatedDelivery(
                 },
             });
 
+            const shouldMarkPaid =
+                shipment.order.checkout.paymentMethod === "cod" &&
+                shipment.order.paidAt === null;
+
             const updatedOrder = await tx.order.update({
                 where: {
                     id: order.id,
@@ -417,6 +427,7 @@ export async function confirmSimulatedDelivery(
                 data: {
                     status: "delivered",
                     deliveredAt,
+                    ...(shouldMarkPaid ? { paidAt: deliveredAt } : {}),
                 },
                 select: {
                     id: true,
