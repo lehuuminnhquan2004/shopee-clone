@@ -13,7 +13,7 @@ import { addressesRouter } from './routes/addresses.route.js';
 import { checkoutRouter } from "./routes/checkout.route.js";
 import { sellerRouter } from './routes/seller.route.js';
 import { simulatedShippingRouter } from './routes/simulated-shipping.route.js';
-import orderRouter from './routes/order.routes.js';
+import {orderRouter} from './routes/order.routes.js';
 import { startAutoCompleteOrdersJob } from "./jobs/auto-complete-orders.job.js";
 
 const app=express();

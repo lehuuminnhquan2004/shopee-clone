@@ -1,17 +1,15 @@
 import { Router } from "express";
-import { confirmReceivedOrder } from "../controllers/order.controller.js";
+import { confirmReceivedOrder, getBuyerOrders } from "../controllers/order.controller.js";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import {
     validateConfirmReceivedOrderId,
 } from "../middlewares/validateConfirmReceivedOrderId.js";
 
-const orderRouter = Router();
+export const orderRouter = Router();
 
-orderRouter.patch(
-    "/:orderId/confirm-received",
+orderRouter.patch("/:orderId/confirm-received",
     requireAuth,
     validateConfirmReceivedOrderId,
     confirmReceivedOrder,
 );
-
-export default orderRouter;
+orderRouter.get("/", requireAuth, getBuyerOrders);
