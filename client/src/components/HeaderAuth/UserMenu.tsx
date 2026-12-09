@@ -52,7 +52,7 @@ export function UserMenu() {
                             <Link to="/account/profile" onClick={() => setOpenUserMenu(false)}>
                                 Tài Khoản Của Tôi
                             </Link>
-                            <Link to="/oders" onClick={() => setOpenUserMenu(false)}>
+                            <Link to="/account/purchase" onClick={() => setOpenUserMenu(false)}>
                                 Đơn Mua
                             </Link>
                             <button type="button" onClick={() => void handleLogout()}>

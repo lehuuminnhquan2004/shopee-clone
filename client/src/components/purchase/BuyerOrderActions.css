@@ -1,0 +1,60 @@
+.purchase-order__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 16px 14px;
+    background: #fafafa;
+}
+
+/* Các đơn chưa có nút thao tác sẽ không bị dư khoảng trống. */
+.purchase-order__actions:empty {
+    display: none;
+}
+
+.purchase-order__action {
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid #e0e0e0;
+    border-radius: 3px;
+    background: #fff;
+    color: #333;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.purchase-order__action:hover:not(:disabled) {
+    border-color: #ee4d2d;
+    color: #a83823;
+}
+
+/* Nút chính: Đã nhận hàng. */
+.purchase-order__action--primary {
+    border-color: #c53c24;
+    background: #c53c24;
+    color: #fff;
+}
+
+.purchase-order__action--primary:hover:not(:disabled) {
+    border-color: #a83823;
+    background: #a83823;
+    color: #fff;
+}
+
+.purchase-order__action:focus-visible {
+    outline: 2px solid #a83823;
+    outline-offset: 2px;
+}
+
+.purchase-order__action:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+@media (max-width: 480px) {
+    .purchase-order__action {
+        width: 100%;
+    }
+}
