@@ -24,6 +24,7 @@ export type BuyerOrder = {
         imageUrl: string | null;
         quantity: number;
         unitPrice: string;
+        modelId: string | null;
     }[];
 };
 

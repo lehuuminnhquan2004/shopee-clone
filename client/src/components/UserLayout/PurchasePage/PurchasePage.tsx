@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { confirmReceivedOrder, getBuyerOrders } from "../../../api/buyerOrderApi";
 import type {
+    BuyerOrder,
     BuyerOrdersResponse,
     BuyerOrderStatus,
 } from "../../../types/buyerOrder";
 import "./PurchasePage.css";
 import BuyerOrderCard from "../../purchase/BuyerOrderCard";
+import { Link, useNavigate } from "react-router";
+import { addCartItem } from "../../../api/cartApi";
 
 type LoadResult =
     | { page: number; filter: OrderFilter; data: BuyerOrdersResponse }
@@ -35,6 +38,9 @@ export default function PurchasePage() {
     const busyRef = useRef(false);
 
     const [filter, setFilter] = useState<OrderFilter>("all");
+
+    const navigate = useNavigate();
+    const [buyingAgain, setBuyingAgain] = useState(false);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -88,6 +94,58 @@ export default function PurchasePage() {
         }
     }
 
+    //Xử lý nút mua lại
+    async function handleBuyAgain(order: BuyerOrder): Promise<void> {
+        if (busyRef.current) return;
+
+        setActionError(null);
+
+        // Kiểm tra trước để tránh thêm một phần đơn khi đã biết có dòng thiếu ID.
+        const itemsToAdd: { modelId: string; quantity: number }[] = [];
+
+        for (const item of order.items) {
+            if (item.modelId === null) {
+                setActionError(
+                    `Không thể mua lại cả đơn vì “${item.productName}” không còn biến thể đã mua.`,
+                );
+                return;
+            }
+
+            itemsToAdd.push({
+                modelId: item.modelId,
+                quantity: item.quantity,
+            });
+        }
+
+        if (itemsToAdd.length === 0) {
+            setActionError("Đơn này không có sản phẩm để mua lại.");
+            return;
+        }
+
+        busyRef.current = true;
+        setBuyingAgain(true);
+
+        let addedCount = 0;
+
+        try {
+            for (const item of itemsToAdd) {
+                await addCartItem(item);
+                addedCount += 1;
+            }
+
+            navigate("/cart");
+        } catch {
+            setActionError(
+                `Đã xác nhận thêm ${addedCount}/${itemsToAdd.length} dòng sản phẩm. ` +
+                "Vui lòng kiểm tra giỏ hàng trước khi thử lại.",
+            );
+        } finally {
+            window.dispatchEvent(new Event("cart-updated"));
+            busyRef.current = false;
+            setBuyingAgain(false);
+        }
+    }
+
     return (
         <section className="purchase-page">
             <h1 className="purchase-page__title">Đơn mua</h1>
@@ -97,7 +155,7 @@ export default function PurchasePage() {
                     className="purchase-page__notice purchase-page__notice--error"
                     role="alert"
                 >
-                    {actionError}
+                    {actionError} <Link to="/cart">Xem giỏ hàng</Link>
                 </p>
             )}
 
@@ -134,10 +192,10 @@ export default function PurchasePage() {
                         <BuyerOrderCard
                             key={order.id}
                             order={order}
-                            busy={busyOrderId !== null}
+                            busy={busyOrderId !== null || buyingAgain}
                             confirming={busyOrderId === order.id}
                             onConfirmReceived={handleConfirmReceived}
-                            onBuyAgain={() => setReloadKey(0)}
+                            onBuyAgain={handleBuyAgain}
                         />
                     ))}
 

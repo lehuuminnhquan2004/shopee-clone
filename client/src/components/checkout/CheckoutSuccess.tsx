@@ -41,7 +41,7 @@ export function CheckoutSuccess({
                     </dl>
 
                     <div className="success-actions">
-                        <Link to="/orders" className="btn-primary">Xem đơn hàng</Link>
+                        <Link to="/account/purchase" className="btn-primary">Xem đơn hàng</Link>
                         <Link to="/" className="btn-outline">Tiếp tục mua sắm</Link>
                     </div>
                 </div>

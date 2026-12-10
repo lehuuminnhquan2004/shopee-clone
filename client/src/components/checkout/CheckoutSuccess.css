@@ -61,7 +61,7 @@
 
 .success-info .total dd {
     font-size: 20px;
-    color: #1a6fe0;
+    color: #ffffff;
 }
 
 .success-actions {
@@ -79,13 +79,14 @@
     font-weight: 600;
 }
 
-.btn-primary {
+.checkout-page .btn-primary,
+.checkout-page .btn-primary:visited {
     background: #1a6fe0;
     color: #fff;
 }
 
 .btn-outline {
     border: 1px solid #1a6fe0;
-    color: #1a6fe0;
+    color: #0077ff;
     background: #fff;
 }

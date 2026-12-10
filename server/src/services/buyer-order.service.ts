@@ -42,6 +42,7 @@ export async function listBuyerOrders({
                     imageUrl: true,
                     quantity: true,
                     unitPrice: true,
+                    modelId: true,
                 },
             },
         },
@@ -64,7 +65,9 @@ export async function listBuyerOrders({
                 imageUrl: item.imageUrl,
                 quantity: item.quantity,
                 unitPrice: item.unitPrice.toString(),
+                modelId: item.modelId?.toString() ?? null,
             })),
+            
         })),
         pagination: {
             page,
