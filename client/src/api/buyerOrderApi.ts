@@ -1,9 +1,9 @@
 import { api } from "../lib/api";
-import type { BuyerOrdersResponse } from "../types/buyerOrder";
+import type { BuyerOrdersResponse, BuyerOrderStatus } from "../types/buyerOrder";
 
-export async function getBuyerOrders(page: number, signal?: AbortSignal) {
+export async function getBuyerOrders(page: number, status?: BuyerOrderStatus, signal?: AbortSignal) {
     const { data } = await api.get<BuyerOrdersResponse>("/api/orders", {
-        params: { page, limit: 10 },
+        params: { page,status, limit: 10 },
         signal,
     });
 

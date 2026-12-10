@@ -2,13 +2,28 @@ import { useEffect, useRef, useState } from "react";
 import { getBuyerOrders } from "../../../api/buyerOrderApi";
 import type {
     BuyerOrdersResponse,
+    BuyerOrderStatus,
 } from "../../../types/buyerOrder";
 import "./PurchasePage.css";
 import BuyerOrderCard from "../../purchase/BuyerOrderCard";
 
 type LoadResult =
-    | { page: number; data: BuyerOrdersResponse }
-    | { page: number; error: string };
+    | { page: number; filter: OrderFilter; data: BuyerOrdersResponse }
+    | { page: number; filter: OrderFilter; error: string };
+
+const ORDER_TABS = [
+    { value: "all", label: "Tất cả" },
+    { value: "pending_confirm", label: "Chờ xác nhận" },
+    { value: "to_ship", label: "Chờ lấy hàng" },
+    { value: "shipping", label: "Đang giao hàng" },
+    { value: "delivered", label: "Đã giao" },
+    { value: "completed", label: "Hoàn thành" },
+] as const satisfies readonly {
+    value: BuyerOrderStatus | "all";
+    label: string;
+}[];
+
+type OrderFilter = (typeof ORDER_TABS)[number]["value"];
 
 export default function PurchasePage() {
     const [page, setPage] = useState(1);
@@ -19,32 +34,56 @@ export default function PurchasePage() {
     const [actionError, setActionError] = useState<string | null>(null);
     const busyRef = useRef(false);
 
+    const [filter, setFilter] = useState<OrderFilter>("all");
+
     useEffect(() => {
         const controller = new AbortController();
 
-        getBuyerOrders(page, controller.signal)
+        getBuyerOrders(
+            page,
+            filter === "all" ? undefined : filter,
+            controller.signal,
+        )
             .then((data) => {
                 if (!controller.signal.aborted) {
-                    setResult({ page, data });
+                    setResult({ page, filter, data });
                 }
             })
             .catch(() => {
                 if (!controller.signal.aborted) {
                     setResult({
                         page,
+                        filter,
                         error: "Không thể tải đơn mua. Vui lòng thử lại.",
                     });
                 }
             });
 
         return () => controller.abort();
-    }, [page, reloadKey]);
+    }, [page,filter, reloadKey]);
 
-    const currentResult = result?.page === page ? result : null;
+    const currentResult = result?.page === page && result.filter === filter ? result : null;
 
     return (
         <section className="purchase-page">
             <h1 className="purchase-page__title">Đơn mua</h1>
+
+            <div className="purchase-page__filters" role="group" aria-label="Lọc đơn theo trạng thái">
+                {ORDER_TABS.map(({ value, label }) => (
+                    <button
+                        key={value}
+                        type="button"
+                        aria-pressed={filter === value}
+                        onClick={() => {
+                            if (filter === value) return;
+                            setFilter(value);
+                            setPage(1);
+                        }}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </div>
 
             {!currentResult ? (
                 <p className="purchase-page__notice" role="status">Đang tải đơn mua…</p>
@@ -64,8 +103,8 @@ export default function PurchasePage() {
                             order={order}
                             busy={busyOrderId !== null}
                             confirming={busyOrderId === order.id}
-                            onConfirmReceived={()=>setReloadKey(0)}
-                            onBuyAgain={()=>setReloadKey(0)}
+                            onConfirmReceived={() => setReloadKey(0)}
+                            onBuyAgain={() => setReloadKey(0)}
                         />
                     ))}
 

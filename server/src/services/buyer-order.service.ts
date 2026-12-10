@@ -1,18 +1,24 @@
+import { OrderStatus } from "../generated/prisma/enums.js";
 import { prisma } from "../lib/prisma.js";
 
 type ListBuyerOrdersInput = {
     userId: bigint;
     page: number;
     limit: number;
+    status?: OrderStatus;
 };
 
 export async function listBuyerOrders({
     userId,
     page,
     limit,
+    status,
 }: ListBuyerOrdersInput) {
     const rows = await prisma.order.findMany({
-        where: { userId },
+        where: {
+            userId,
+            ...(status === undefined ? {} : { status }),
+        },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * limit,
         take: limit + 1,

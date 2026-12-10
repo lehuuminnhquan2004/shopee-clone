@@ -5,6 +5,13 @@ import {
 } from "../services/order-completion.service.js";
 import { listBuyerOrders } from "../services/buyer-order.service.js";
 
+const BUYER_ORDER_FILTERS = [
+    "pending_confirm",
+    "to_ship",
+    "shipping",
+    "delivered",
+    "completed",
+] as const;
 
 export async function confirmReceivedOrder(
     req: Request,
@@ -61,6 +68,7 @@ export async function getBuyerOrders(
 
     const rawPage = req.query.page ?? "1";
     const rawLimit = req.query.limit ?? "10";
+    const rawStatus = req.query.status;
 
     if (
         typeof rawPage !== "string" ||
@@ -75,12 +83,22 @@ export async function getBuyerOrders(
         });
         return;
     }
+    const status = BUYER_ORDER_FILTERS.find((value) => value === rawStatus);
+
+    if (rawStatus !== undefined && status === undefined) {
+        res.status(400).json({
+            code: "INVALID_ORDER_STATUS",
+            message: "Trạng thái lọc đơn hàng không hợp lệ.",
+        });
+        return;
+    }
 
     try {
         const result = await listBuyerOrders({
             userId: buyer.id,
             page: Number(rawPage),
             limit: Number(rawLimit),
+            status,
         });
 
         res.status(200).json(result);
