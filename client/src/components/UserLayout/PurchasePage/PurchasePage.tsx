@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getBuyerOrders } from "../../../api/buyerOrderApi";
+import { confirmReceivedOrder, getBuyerOrders } from "../../../api/buyerOrderApi";
 import type {
     BuyerOrdersResponse,
     BuyerOrderStatus,
@@ -60,13 +60,46 @@ export default function PurchasePage() {
             });
 
         return () => controller.abort();
-    }, [page,filter, reloadKey]);
+    }, [page, filter, reloadKey]);
 
     const currentResult = result?.page === page && result.filter === filter ? result : null;
+
+    //Xử lý nút đã nhận hàng
+    async function handleConfirmReceived(orderId: string): Promise<void> {
+        if (busyRef.current) return;
+
+        busyRef.current = true;
+        setBusyOrderId(orderId);
+        setActionError(null);
+
+        try {
+            await confirmReceivedOrder(orderId);
+
+            // Ẩn danh sách cũ trong lúc tải lại trạng thái từ server.
+            setResult(null);
+            setReloadKey((key) => key + 1);
+        } catch {
+            setActionError(
+                "Không thể xác nhận đã nhận hàng. Vui lòng thử lại.",
+            );
+        } finally {
+            busyRef.current = false;
+            setBusyOrderId(null);
+        }
+    }
 
     return (
         <section className="purchase-page">
             <h1 className="purchase-page__title">Đơn mua</h1>
+
+            {actionError && (
+                <p
+                    className="purchase-page__notice purchase-page__notice--error"
+                    role="alert"
+                >
+                    {actionError}
+                </p>
+            )}
 
             <div className="purchase-page__filters" role="group" aria-label="Lọc đơn theo trạng thái">
                 {ORDER_TABS.map(({ value, label }) => (
@@ -103,7 +136,7 @@ export default function PurchasePage() {
                             order={order}
                             busy={busyOrderId !== null}
                             confirming={busyOrderId === order.id}
-                            onConfirmReceived={() => setReloadKey(0)}
+                            onConfirmReceived={handleConfirmReceived}
                             onBuyAgain={() => setReloadKey(0)}
                         />
                     ))}

@@ -9,3 +9,9 @@ export async function getBuyerOrders(page: number, status?: BuyerOrderStatus, si
 
     return data;
 }
+
+export async function confirmReceivedOrder(orderId: string): Promise<void> {
+    await api.patch(
+        `/api/orders/${encodeURIComponent(orderId)}/confirm-received`,
+    );
+}
