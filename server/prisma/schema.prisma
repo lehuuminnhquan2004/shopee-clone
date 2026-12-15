@@ -253,7 +253,7 @@ model ProductModel {
   id            BigInt             @id @default(autoincrement())
   productId     BigInt             @map("product_id")
   sku           String?            @db.VarChar(100)
-  name          String?            @db.VarChar(100)
+  name          String?            @db.VarChar(120)
   optionKey     String             @default("") @map("option_key") @db.VarChar(100)
   originalPrice BigInt             @map("original_price")
   price         BigInt
@@ -481,7 +481,7 @@ model OrderItem {
 
   // Bản sao thông tin sản phẩm tại thời điểm đặt hàng.
   productName String  @map("product_name") @db.VarChar(255)
-  modelName   String? @map("model_name") @db.VarChar(100)
+  modelName   String? @map("model_name") @db.VarChar(120)
   sku         String? @db.VarChar(100)
   imageUrl    String? @map("image_url") @db.VarChar(500)
 

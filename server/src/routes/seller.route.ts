@@ -5,6 +5,7 @@ import { prepareSellerOrder } from "../controllers/seller-shipment.controller.js
 import { requireActiveOwnedShop } from "../middlewares/requireActiveOwnedShop.js";
 import { productImageUploader, uploadProductImageError } from "../middlewares/uploadProductImage.js";
 import { uploadProductImage } from "../controllers/seller-product-image.controller.js";
+import { createSellerProductHandler } from "../controllers/seller-product.controller.js";
 
 export const sellerRouter = Router();
 
@@ -20,4 +21,8 @@ sellerRouter.post("/products/images",
     productImageUploader.single("image"),
     uploadProductImage,
     uploadProductImageError,
+);
+sellerRouter.post("/products",
+    requireActiveOwnedShop,
+    createSellerProductHandler,
 );
