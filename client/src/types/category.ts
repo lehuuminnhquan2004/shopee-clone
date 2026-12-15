@@ -15,9 +15,13 @@ export type CategoryCardData = {
   id: string;
   name: string;
   iconUrl: string | null;
+  isLeaf: boolean;
 };
 
 export type CategoryChild = {
   id: string;
   name: string;
+};
+export type CategoryChildOption = CategoryChild & {
+    isLeaf: boolean;
 };

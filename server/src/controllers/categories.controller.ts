@@ -19,6 +19,7 @@ export async function getCategories(
                 id: true,
                 name: true,
                 iconUrl: true,
+                isLeaf: true,
             },
         });
 
@@ -26,6 +27,7 @@ export async function getCategories(
             id: category.id.toString(),
             name: category.name,
             iconUrl: category.iconUrl,
+            isLeaf: category.isLeaf,
         }));
 
         res.status(200).json(result)
@@ -87,12 +89,14 @@ export async function getCategoryChildren(
             select:{
                 id:true,
                 name: true,
+                isLeaf: true,
             },
         });
 
         const result=children.map((category)=>({
             id:category.id.toString(),
             name:category.name,
+            isLeaf: category.isLeaf,
         }));
 
         res.status(200).json(result)

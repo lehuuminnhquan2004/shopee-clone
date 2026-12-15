@@ -22,6 +22,7 @@ import SellerOrdersPage from './pages/Seller/SellerOrdersPage'
 import RequireAdmin from './auth/RequireAdmin'
 import SimulatedShippingPage from './pages/Admin/SimulatedShippingPage'
 import PurchasePage from './components/UserLayout/PurchasePage/PurchasePage'
+import SellerCreateProductPage from './pages/Seller/SellerCreateProductPage'
 
 function App() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -70,6 +71,7 @@ function App() {
               />
 
               <Route path="orders" element={<SellerOrdersPage />} />
+              <Route path="products/new" element={<SellerCreateProductPage />} />
             </Route>
 
           </Route>

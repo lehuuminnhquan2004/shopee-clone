@@ -1,6 +1,7 @@
 type ProductTierInput = {
     name: string;
     options: string[];
+    optionImageKeys: (string | null)[];
 };
 
 type ProductModelInput = {
@@ -195,7 +196,30 @@ export function parseCreateSellerProduct(body: unknown): CreateSellerProductInpu
             },
         );
 
-        return { name, options };
+        const imageField = `${field}.optionImageKeys`;
+        const rawImageKeys = tier.optionImageKeys;
+        let optionImageKeys: (string | null)[] = [];
+
+        if (rawImageKeys !== undefined) {
+            if (index !== 0) {
+                invalid(imageField, "Chỉ nhóm phân loại đầu tiên hỗ trợ ảnh.");
+            }
+
+            optionImageKeys = readArray(rawImageKeys, imageField, options.length, options.length)
+                .map((key, optionIndex) => {
+                    if (key === null) return null;
+
+                    const keyField = `${imageField}.${optionIndex}`;
+                    if (typeof key !== "string" || !IMAGE_KEY_PATTERN.test(key)) {
+                        invalid(keyField, "Khóa ảnh phân loại không đúng định dạng.");
+                    }
+
+                    addUnique(imageKeySet, key, keyField);
+                    return key;
+                });
+        }
+
+        return { name, options, optionImageKeys };
     });
 
     const combinationSet = new Set<string>();

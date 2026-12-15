@@ -56,16 +56,21 @@ export async function createSellerProduct(
             );
         }
 
+        const optionImageKeys = input.tiers
+            .flatMap((tier) => tier.optionImageKeys)
+            .filter((key): key is string => key !== null);
+        const allImageKeys = [...input.imageKeys, ...optionImageKeys];
+
         const claimedImages = await tx.productImageUpload.updateMany({
             where: {
-                key: { in: input.imageKeys },
+                key: { in: allImageKeys },
                 shopId,
                 usedAt: null,
             },
             data: { usedAt: new Date() },
         });
 
-        if (claimedImages.count !== input.imageKeys.length) {
+        if (claimedImages.count !== allImageKeys.length) {
             throw new SellerProductError(
                 400,
                 "INVALID_PRODUCT_IMAGES",
@@ -119,6 +124,7 @@ export async function createSellerProduct(
                         create: tier.options.map((value, optionPosition) => ({
                             value,
                             position: optionPosition,
+                            imageUrl: toPublicUrl(tier.optionImageKeys[optionPosition] ?? null),
                         })),
                     },
                 },
