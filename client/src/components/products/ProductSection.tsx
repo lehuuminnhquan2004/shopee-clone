@@ -5,15 +5,23 @@ import { getApiErrorMessage } from '../../lib/api'
 import ProductCard from './ProductCard'
 import './ProductSection.css'
 
-type ProductSectionProps = {
-  searchTerm?: string,
-  categoryId?:string,
-}
+export type ProductSort =
+  | "newest"
+  | "best_selling"
+  | "price_asc"
+  | "price_desc";
 
-export default function ProductSection({ 
-  searchTerm='',
+type ProductSectionProps = {
+  searchTerm?: string;
+  categoryId?: string;
+  sort?: ProductSort;
+};
+
+export default function ProductSection({
+  searchTerm = '',
   categoryId,
- }: ProductSectionProps) {
+  sort = "newest",
+}: ProductSectionProps) {
   const [products, setProducts] = useState<ProductCardData[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -23,6 +31,19 @@ export default function ProductSection({
   const filteredProducts = products.filter((product) =>
     product.name.trim().toLowerCase().includes(keyword),
   )
+  const displayedProducts = [...filteredProducts];
+
+  if (sort === "best_selling") {
+    displayedProducts.sort((a, b) => b.soldCount - a.soldCount);
+  } else if (sort === "price_asc" || sort === "price_desc") {
+    displayedProducts.sort((a, b) => {
+      const left = BigInt(a.minPrice);
+      const right = BigInt(b.minPrice);
+      const comparison = left < right ? -1 : left > right ? 1 : 0;
+
+      return sort === "price_asc" ? comparison : -comparison;
+    });
+  }
 
   useEffect(() => {
     let ignore = false
@@ -54,7 +75,7 @@ export default function ProductSection({
     return () => {
       ignore = true
     }
-  }, [categoryId,retryCount])
+  }, [categoryId, retryCount])
 
   return (
     <section className="product-section">
@@ -73,13 +94,13 @@ export default function ProductSection({
         <p>Không có sản phẩm</p>
       )}
 
-      {!loading && !error && products.length > 0 && filteredProducts.length === 0 && (
+      {!loading && !error && products.length > 0 && displayedProducts.length === 0 && (
         <p>Không tìm thấy sản phẩm</p>
       )}
 
-      {!loading && !error && filteredProducts.length > 0 && (
+      {!loading && !error && displayedProducts.length > 0 && (
         <div className="product-grid">
-          {filteredProducts.map((product) => (
+          {displayedProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
