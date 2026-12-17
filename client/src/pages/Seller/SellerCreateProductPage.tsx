@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { useOutletContext } from "react-router";
+import { Link, useNavigate, useOutletContext } from "react-router";
 import {
     createSellerProduct,
+    updateSellerDraft,
     uploadSellerProductImage,
 } from "../../api/sellerProductApi";
 import type {
     CreateSellerProductPayload,
+    SellerDraft,
     UploadedProductImage,
 } from "../../api/sellerProductApi";
 import { getApiErrorMessage } from "../../lib/api";
@@ -43,21 +45,43 @@ const EMPTY_VARIANT: VariantDraft = {
     sku: "",
     gtin: "",
 };
-export default function SellerCreateProductPage() {
+export function SellerProductForm({ draft }: { draft?: SellerDraft }) {
     const { shop } = useOutletContext<{ shop: SellerShop }>();
     const active = shop.status === "active";
 
-    const [categoryId, setCategoryId] = useState("");
-    const [categoryPickerKey, setCategoryPickerKey] = useState(0);
-    const [images, setImages] = useState<UploadedProductImage[]>([]);
-    const [optionImages, setOptionImages] =
-        useState<Record<string, UploadedProductImage>>({});
-    const [tierDrafts, setTierDrafts] = useState<TierDraft[]>([]);
+    const navigate = useNavigate();
+    const [categoryId, setCategoryId] = useState(draft?.categoryId ?? "");
+    const [changingCategory, setChangingCategory] = useState(!draft);
+    const [images, setImages] = useState<UploadedProductImage[]>(draft?.images ?? []);
+    const [optionImages, setOptionImages] = useState<Record<string, UploadedProductImage>>(() =>
+        Object.fromEntries((draft?.tiers[0]?.options ?? []).flatMap((option) =>
+            option.image ? [[getOptionImageId(option.value), option.image]] : [],
+        )),
+    );
+    const [tierDrafts, setTierDrafts] = useState<TierDraft[]>(() =>
+        (draft?.tiers ?? []).map((tier) => ({
+            name: tier.name,
+            optionsText: tier.options.map((option) => option.value).join("\n"),
+        })),
+    );
     const [busy, setBusy] = useState<"upload" | "save" | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [createdId, setCreatedId] = useState<string | null>(null);
     const busyRef = useRef(false);
-    const [variantDrafts, setVariantDrafts] = useState<Record<string, VariantDraft>>({});
+    const [savedVariants] = useState(() => {
+        const originalTiers = (draft?.tiers ?? []).map((tier) => ({
+            name: tier.name,
+            options: tier.options.map((option) => option.value),
+        }));
+        const rows = buildVariantRows(originalTiers);
+        const keysByIndexes = new Map(rows.map((row) => [row.optionIndexes.join("-"), row.key]));
+        return Object.fromEntries<VariantDraft>((draft?.models ?? []).flatMap((model) => {
+            const key = keysByIndexes.get(model.optionIndexes.join("-"));
+            return key === undefined ? [] : [[key, {
+                price: model.price, stock: model.stock, sku: model.sku, gtin: model.gtin,
+            }]];
+        }));
+    });
+    const [variantDrafts, setVariantDrafts] = useState<Record<string, VariantDraft>>(savedVariants);
 
     const tiers = parseTierDrafts(tierDrafts);
     const combinationCount = tiers.reduce(
@@ -65,6 +89,9 @@ export default function SellerCreateProductPage() {
         1,
     );
 
+    const keepSavedCombinations = draft !== undefined && Object.keys(savedVariants).length > 0 &&
+        JSON.stringify(tiers.map((tier) => tier.options)) ===
+        JSON.stringify(draft.tiers.map((tier) => tier.options.map((option) => option.value)));
     const tiersValid =
         tiers.every((tier) => {
             const normalizedOptions = tier.options.map((option) =>
@@ -77,9 +104,10 @@ export default function SellerCreateProductPage() {
                 tier.options.length <= 20 &&
                 new Set(normalizedOptions).size === normalizedOptions.length
             );
-        }) && combinationCount <= 100;
+        }) && (keepSavedCombinations || combinationCount <= 100);
 
-    const rows = tiersValid ? buildVariantRows(tiers) : [];
+    const rows = tiersValid ? buildVariantRows(tiers)
+        .filter((row) => !keepSavedCombinations || Object.hasOwn(savedVariants, row.key)) : [];
 
     function updateVariant(
         key: string,
@@ -110,7 +138,6 @@ export default function SellerCreateProductPage() {
         if (busyRef.current || files.length === 0) return;
 
         setError(null);
-        setCreatedId(null);
 
         if (optionId !== undefined && files.length !== 1) {
             setError("Chỉ chọn một ảnh cho mỗi lựa chọn phân loại.");
@@ -162,7 +189,6 @@ export default function SellerCreateProductPage() {
         if (busyRef.current) return;
 
         setError(null);
-        setCreatedId(null);
 
         if (!categoryId) {
             setError("Vui lòng chọn đến danh mục cuối cùng.");
@@ -223,15 +249,15 @@ export default function SellerCreateProductPage() {
         setBusy("save");
 
         try {
-            const product = await createSellerProduct(payload);
-            form.reset();
-            setCategoryId("");
-            setCategoryPickerKey((key) => key + 1);
-            setImages([]);
-            setOptionImages({});
-            setTierDrafts([]);
-            setVariantDrafts({});
-            setCreatedId(product.id);
+            if (draft) {
+                await updateSellerDraft(draft.id, draft.updatedAt, payload);
+            } else {
+                await createSellerProduct(payload);
+            }
+            void navigate("/seller/products/drafts", {
+                replace: true,
+                state: { message: draft ? "Đã cập nhật bản nháp." : "Đã lưu bản nháp." },
+            });
         } catch (err) {
             setError(getApiErrorMessage(err, "Không thể lưu bản nháp."));
         } finally {
@@ -246,9 +272,9 @@ export default function SellerCreateProductPage() {
 
     return (
         <section className="seller-panel seller-create-product">
-            <h1>Thêm sản phẩm</h1>
+            <h1>{draft ? "Sửa bản nháp" : "Thêm sản phẩm"}</h1>
+            {draft && <Link to="/seller/products/drafts">Về danh sách bản nháp</Link>}
 
-            {createdId && <p role="status">Đã lưu bản nháp #{createdId}.</p>}
             {error && <p role="alert">{error}</p>}
 
             <form onSubmit={handleSubmit}>
@@ -258,19 +284,38 @@ export default function SellerCreateProductPage() {
                     <p>
                         <label>
                             Tên sản phẩm
-                            <input name="name" required minLength={5} maxLength={255} />
+                            <input name="name" defaultValue={draft?.name} required minLength={5} maxLength={255} />
                         </label>
                     </p>
 
-                    <SellerCategoryPicker
-                        key={categoryPickerKey}
-                        onSelectLeaf={setCategoryId}
-                    />
+                    {changingCategory ? (
+                        <>
+                            <SellerCategoryPicker onSelectLeaf={setCategoryId} />
+                            {draft && (
+                                <button type="button" onClick={() => {
+                                    setCategoryId(draft.categoryId);
+                                    setChangingCategory(false);
+                                }}>
+                                    Giữ danh mục cũ
+                                </button>
+                            )}
+                        </>
+                    ) : (
+                        <p>
+                            Danh mục: {draft?.categoryName}{" "}
+                            <button type="button" onClick={() => {
+                                setCategoryId("");
+                                setChangingCategory(true);
+                            }}>
+                                Đổi danh mục
+                            </button>
+                        </p>
+                    )}
 
                     <p>
                         <label>
                             Tình trạng
-                            <select name="conditionType" defaultValue="new">
+                            <select name="conditionType" defaultValue={draft?.conditionType ?? "new"}>
                                 <option value="new">Mới</option>
                                 <option value="used">Đã sử dụng</option>
                             </select>
@@ -280,7 +325,7 @@ export default function SellerCreateProductPage() {
                     <p>
                         <label>
                             Mô tả
-                            <textarea name="description" required minLength={20} maxLength={5_000} />
+                            <textarea name="description" defaultValue={draft?.description ?? ""} required minLength={20} maxLength={5_000} />
                         </label>
                     </p>
 
@@ -317,7 +362,7 @@ export default function SellerCreateProductPage() {
                         <p key={name}>
                             <label>
                                 {label}
-                                <input name={name} type="number" required {...limits} />
+                                <input name={name} type="number" defaultValue={draft?.[name] ?? ""} required {...limits} />
                             </label>
                         </p>
                     ))}
@@ -489,4 +534,8 @@ export default function SellerCreateProductPage() {
             </form>
         </section>
     );
+}
+
+export default function SellerCreateProductPage() {
+    return <SellerProductForm />;
 }

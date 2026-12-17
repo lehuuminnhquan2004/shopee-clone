@@ -1,5 +1,3 @@
-import { Link } from "react-router";
-import { useAuth } from "../../auth/AuthContext";
 import { getApiErrorMessage } from "../../lib/api";
 import axios from "axios";
 import { getPendingShipments, getShippingShipments, pickupSimulatedShipment } from "../../api/simulatedShippingApi";
@@ -17,7 +15,6 @@ type ShipmentListData =
     | (GetShippingShipmentsResponse & { kind: "shipping" });
 
 export default function SimulatedShippingPage() {
-    const { session } = useAuth();
 
     const [tab, setTab] = useState<ShipmentTab>("pending");
     const [page, setPage] = useState(1);
@@ -236,12 +233,7 @@ export default function SimulatedShippingPage() {
     }
 
     return (
-        <div className="simulated-shipping-page">
-            <header className="simulated-shipping-header">
-                <Link to="/">Về trang chủ</Link>
-                <p>Quản trị viên: {session?.user.username}</p>
-            </header>
-
+        <>
             <section className="simulated-shipping-content" aria-labelledby="simulated-shipping-title">
                 <h1 id="simulated-shipping-title">
                     Giả lập đơn vị vận chuyển
@@ -379,6 +371,6 @@ export default function SimulatedShippingPage() {
                     onDelivered={handleDelivered}
                 />
             )}
-        </div>
+        </>
     );
 }

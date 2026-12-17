@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../lib/prisma.js";
 import { toPublicUrl } from "../lib/uploadUrl.js";
+import type { Prisma } from "../generated/prisma/client.js";
 import type {
     CreateSellerProductInput,
 } from "../validators/seller-product.validator.js";
@@ -16,10 +17,20 @@ export class SellerProductError extends Error {
     }
 }
 
+export function sellerDraftWhere(shopId: bigint): Prisma.ProductWhereInput {
+    return { shopId, deletedAt: null, status: { in: ["draft", "rejected"] } };
+}
+
+export function getDraftImageKey(url: string | null, shopId: bigint): string | null {
+    const key = url?.match(/(?:^|\/)(shops\/[1-9]\d*\/products\/[0-9a-f-]{36}\.webp)$/)?.[1];
+    return key?.startsWith(`shops/${shopId}/products/`) ? key : null;
+}
+
 export async function createSellerProduct(
     shopId: bigint,
     ownerId: bigint,
     input: CreateSellerProductInput,
+    draft?: { id: bigint; updatedAt: Date },
 ) {
     return prisma.$transaction(async (tx) => {
         const shops = await tx.$queryRaw<{ id: bigint }[]>`
@@ -56,21 +67,92 @@ export async function createSellerProduct(
             );
         }
 
+        const prices = input.models.map((model) => model.price);
+        const productData = {
+            categoryId: input.categoryId,
+            name: input.name,
+            description: input.description,
+            conditionType: input.conditionType,
+            weightGram: input.weightGram,
+            lengthCm: input.lengthCm,
+            widthCm: input.widthCm,
+            heightCm: input.heightCm,
+            hasVariants: input.tiers.length > 0,
+            minPrice: prices.reduce((min, price) => price < min ? price : min),
+            maxPrice: prices.reduce((max, price) => price > max ? price : max),
+            totalStock: input.models.reduce((sum, model) => sum + model.stock, 0),
+        };
+        const productSelect = { id: true, slug: true, status: true } as const;
+        const retainedImages = new Map<string, string>();
+        let product;
+
+        if (draft) {
+            // Cập nhật có điều kiện cũng khóa dòng trước khi thay các biến thể.
+            const updated = await tx.product.updateMany({
+                where: {
+                    ...sellerDraftWhere(shopId),
+                    id: draft.id,
+                    updatedAt: draft.updatedAt,
+                    orderItems: { none: {} },
+                    models: { none: { OR: [
+                        { cartItems: { some: {} } },
+                        { orderItems: { some: {} } },
+                    ] } },
+                },
+                data: { ...productData, status: "draft" },
+            });
+
+            if (updated.count !== 1) {
+                throw new SellerProductError(
+                    409, "DRAFT_NOT_EDITABLE", "Bản nháp đã thay đổi hoặc không còn sửa được.",
+                );
+            }
+
+            const existing = await tx.product.findUniqueOrThrow({
+                where: { id: draft.id },
+                select: {
+                    ...productSelect,
+                    images: { select: { url: true } },
+                    tiers: { select: { options: { select: { imageUrl: true } } } },
+                },
+            });
+            product = existing;
+
+            const urls = [
+                ...existing.images.map((image) => image.url),
+                ...existing.tiers.flatMap((tier) => tier.options.map((option) => option.imageUrl)),
+            ];
+            for (const url of urls) {
+                const key = getDraftImageKey(url, shopId);
+                if (key && url) retainedImages.set(key, url);
+            }
+
+            await tx.productModel.deleteMany({ where: { productId: draft.id } });
+            await tx.productTier.deleteMany({ where: { productId: draft.id } });
+            await tx.productImage.deleteMany({ where: { productId: draft.id } });
+        } else {
+            product = await tx.product.create({
+                data: { ...productData, shopId, slug: `sp-${randomUUID()}`, status: "draft" },
+                select: productSelect,
+            });
+        }
+
         const optionImageKeys = input.tiers
             .flatMap((tier) => tier.optionImageKeys)
             .filter((key): key is string => key !== null);
-        const allImageKeys = [...input.imageKeys, ...optionImageKeys];
+        const newImageKeys = [...input.imageKeys, ...optionImageKeys]
+            .filter((key) => !retainedImages.has(key));
 
         const claimedImages = await tx.productImageUpload.updateMany({
             where: {
-                key: { in: allImageKeys },
+                key: { in: newImageKeys },
                 shopId,
                 usedAt: null,
             },
             data: { usedAt: new Date() },
         });
 
-        if (claimedImages.count !== allImageKeys.length) {
+        if (claimedImages.count !== newImageKeys.length) {
             throw new SellerProductError(
                 400,
                 "INVALID_PRODUCT_IMAGES",
@@ -78,38 +160,13 @@ export async function createSellerProduct(
             );
         }
 
-        // Validator bảo đảm danh sách model có ít nhất một phần tử.
-        const prices = input.models.map((model) => model.price);
-        const minPrice = prices.reduce((min, price) => price < min ? price : min);
-        const maxPrice = prices.reduce((max, price) => price > max ? price : max);
-        const totalStock = input.models.reduce((sum, model) => sum + model.stock, 0);
-
-        const product = await tx.product.create({
-            data: {
-                shopId,
-                categoryId: input.categoryId,
-                name: input.name,
-                slug: `sp-${randomUUID()}`,
-                description: input.description,
-                conditionType: input.conditionType,
-                weightGram: input.weightGram,
-                lengthCm: input.lengthCm,
-                widthCm: input.widthCm,
-                heightCm: input.heightCm,
-                hasVariants: input.tiers.length > 0,
-                status: "draft",
-                minPrice,
-                maxPrice,
-                totalStock,
-                images: {
-                    create: input.imageKeys.map((key, position) => ({
-                        // Validator đã bảo đảm key là chuỗi không rỗng.
-                        url: toPublicUrl(key) ?? key,
-                        position,
-                    })),
-                },
-            },
-            select: { id: true, slug: true, status: true },
+        const imageUrl = (key: string) => retainedImages.get(key) ?? toPublicUrl(key) ?? key;
+        await tx.productImage.createMany({
+            data: input.imageKeys.map((key, position) => ({
+                productId: product.id,
+                url: imageUrl(key),
+                position,
+            })),
         });
 
         const optionsByTier: { id: bigint; value: string }[][] = [];
@@ -121,11 +178,10 @@ export async function createSellerProduct(
                     name: tier.name,
                     position: position + 1,
                     options: {
-                        create: tier.options.map((value, optionPosition) => ({
-                            value,
-                            position: optionPosition,
-                            imageUrl: toPublicUrl(tier.optionImageKeys[optionPosition] ?? null),
-                        })),
+                        create: tier.options.map((value, optionPosition) => {
+                            const key = tier.optionImageKeys[optionPosition];
+                            return { value, position: optionPosition, imageUrl: key ? imageUrl(key) : null };
+                        }),
                     },
                 },
                 select: {

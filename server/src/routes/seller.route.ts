@@ -5,7 +5,8 @@ import { prepareSellerOrder } from "../controllers/seller-shipment.controller.js
 import { requireActiveOwnedShop } from "../middlewares/requireActiveOwnedShop.js";
 import { productImageUploader, uploadProductImageError } from "../middlewares/uploadProductImage.js";
 import { uploadProductImage } from "../controllers/seller-product-image.controller.js";
-import { createSellerProductHandler } from "../controllers/seller-product.controller.js";
+import { createSellerProductHandler, submitSellerProductForReview, updateSellerDraftHandler } from "../controllers/seller-product.controller.js";
+import { deleteSellerDraft, getSellerDraft, getSellerDrafts } from "../controllers/seller-product-draft.controller.js";
 
 export const sellerRouter = Router();
 
@@ -25,4 +26,12 @@ sellerRouter.post("/products/images",
 sellerRouter.post("/products",
     requireActiveOwnedShop,
     createSellerProductHandler,
+);
+sellerRouter.get("/products/drafts", requireActiveOwnedShop, getSellerDrafts);
+sellerRouter.get("/products/drafts/:productId", requireActiveOwnedShop, getSellerDraft);
+sellerRouter.put("/products/drafts/:productId", requireActiveOwnedShop, updateSellerDraftHandler);
+sellerRouter.delete("/products/drafts/:productId", requireActiveOwnedShop, deleteSellerDraft);
+sellerRouter.patch("/products/:productId/submit-review",
+    requireActiveOwnedShop,
+    submitSellerProductForReview,
 );

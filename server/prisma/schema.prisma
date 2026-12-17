@@ -153,6 +153,8 @@ enum ProductCondition {
 
 enum ProductStatus {
   draft
+  pending_review
+  rejected
   active
   hidden
   banned

@@ -1,0 +1,114 @@
+.admin-layout {
+    min-height: 100vh;
+    color: #333;
+    background: #f5f5f5;
+}
+
+.admin-layout__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    min-height: 64px;
+    padding: 12px 24px;
+    border-bottom: 1px solid #e8e8e8;
+    background: #fff;
+}
+
+.admin-layout__brand {
+    color: #174a79;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.admin-layout__account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    min-width: 0;
+    color: #555;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.admin-layout__account a {
+    color: #006fbd;
+}
+
+.admin-layout__header a:hover {
+    text-decoration: underline;
+}
+
+.admin-layout__body {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    min-height: calc(100vh - 64px);
+}
+
+.admin-layout__sidebar {
+    padding: 20px 12px;
+    border-right: 1px solid #e8e8e8;
+    background: #fff;
+}
+
+.admin-layout__sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.admin-layout__sidebar a {
+    padding: 10px 12px;
+    border-radius: 6px;
+    color: #333;
+}
+
+.admin-layout__sidebar a:hover,
+.admin-layout__sidebar a[aria-current="page"] {
+    color: #174a79;
+    background: #eaf3ff;
+}
+
+.admin-layout__sidebar a[aria-current="page"] {
+    font-weight: 600;
+}
+
+.admin-layout a:focus-visible {
+    outline: 2px solid #0073d1;
+    outline-offset: 2px;
+}
+
+.admin-layout__content {
+    width: 100%;
+    min-width: 0;
+    max-width: 1200px;
+    justify-self: center;
+    padding: 28px 24px;
+}
+
+@media (max-width: 768px) {
+    .admin-layout__body {
+        display: block;
+    }
+
+    .admin-layout__header,
+    .admin-layout__sidebar {
+        padding: 12px 16px;
+    }
+
+    .admin-layout__sidebar {
+        border-right: 0;
+        border-bottom: 1px solid #e8e8e8;
+    }
+
+    .admin-layout__sidebar nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .admin-layout__content {
+        padding: 20px 16px;
+    }
+}

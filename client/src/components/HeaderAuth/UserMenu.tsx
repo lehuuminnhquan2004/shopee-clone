@@ -55,6 +55,11 @@ export function UserMenu() {
                             <Link to="/account/purchase" onClick={() => setOpenUserMenu(false)}>
                                 Đơn Mua
                             </Link>
+                            {session.user.role === "admin" && (
+                                <Link to="/admin" onClick={() => setOpenUserMenu(false)}>
+                                    Kênh quản trị
+                                </Link>
+                            )}
                             <button type="button" onClick={() => void handleLogout()}>
                                 Đăng Xuất
                             </button>

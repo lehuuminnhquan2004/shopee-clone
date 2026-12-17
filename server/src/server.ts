@@ -15,6 +15,7 @@ import { sellerRouter } from './routes/seller.route.js';
 import { simulatedShippingRouter } from './routes/simulated-shipping.route.js';
 import {orderRouter} from './routes/order.routes.js';
 import { startAutoCompleteOrdersJob } from "./jobs/auto-complete-orders.job.js";
+import { adminProductReviewRouter } from './routes/admin-product-review.route.js';
 
 const app=express();
 const PORT=3000;
@@ -40,6 +41,7 @@ app.use("/api/checkout", checkoutRouter);
 app.use("/api/seller", sellerRouter);
 app.use("/api/simulated-shipping", simulatedShippingRouter);
 app.use("/api/orders", orderRouter);
+app.use("/api/admin/products", adminProductReviewRouter);
 
 app.get('/health/db',async (_req,res)=>{
   try{

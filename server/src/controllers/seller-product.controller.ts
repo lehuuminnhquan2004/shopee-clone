@@ -9,10 +9,12 @@ import {
     ProductValidationError,
 } from "../validators/seller-product.validator.js";
 import { prisma } from "../lib/prisma.js";
+import { parseProductId } from "../validators/product-id.validator.js";
 
-export async function createSellerProductHandler(
+async function saveSellerProduct(
     req: Request,
     res: Response,
+    editing: boolean,
 ): Promise<void> {
     const ownerId = req.authUser?.id;
     const shopId: unknown = res.locals.shopId;
@@ -27,10 +29,23 @@ export async function createSellerProductHandler(
         return;
     }
 
+    let draft: { id: bigint; updatedAt: Date } | undefined;
+    if (editing) {
+        const id = parseProductId(req.params.productId);
+        const version: unknown = req.body?.updatedAt;
+        const updatedAt = new Date(typeof version === "string" ? version : NaN);
+
+        if (id === null || !Number.isFinite(updatedAt.getTime()) || updatedAt.toISOString() !== version) {
+            res.status(400).json({ message: "ID hoặc phiên bản bản nháp không hợp lệ." });
+            return;
+        }
+        draft = { id, updatedAt };
+    }
+
     try {
         const input = parseCreateSellerProduct(req.body);
-        const product = await createSellerProduct(shopId, ownerId, input);
-        res.status(201).json(product);
+        const product = await createSellerProduct(shopId, ownerId, input, draft);
+        res.status(editing ? 200 : 201).json(product);
     } catch (error) {
         if (error instanceof ProductValidationError) {
             res.status(400).json({
@@ -60,9 +75,17 @@ export async function createSellerProductHandler(
             return;
         }
 
-        console.error("Create seller product failed:", error);
-        res.status(500).json({ message: "Không thể tạo sản phẩm." });
+        console.error("Save seller product failed:", error);
+        res.status(500).json({ message: "Không thể lưu bản nháp." });
     }
+}
+
+export function createSellerProductHandler(req: Request, res: Response) {
+    return saveSellerProduct(req, res, false);
+}
+
+export function updateSellerDraftHandler(req: Request, res: Response) {
+    return saveSellerProduct(req, res, true);
 }
 
 export async function getSellerProductCategories(
@@ -110,5 +133,50 @@ export async function getSellerProductCategories(
     } catch (error) {
         console.error("Load seller product categories failed:", error);
         res.status(500).json({ message: "Không thể tải danh mục sản phẩm." });
+    }
+}
+
+export async function submitSellerProductForReview(
+    req: Request,
+    res: Response,
+): Promise<void> {
+    const productId = parseProductId(req.params.productId);
+    const ownerId = req.authUser?.id;
+    const shopId: unknown = res.locals.shopId;
+
+    if (productId === null) {
+        res.status(400).json({ message: "ID sản phẩm không hợp lệ." });
+        return;
+    }
+
+    if (ownerId === undefined || typeof shopId !== "bigint") {
+        res.status(403).json({ message: "Bạn cần có shop đang hoạt động." });
+        return;
+    }
+
+    try {
+        const result = await prisma.product.updateMany({
+            where: {
+                id: productId,
+                shopId,
+                deletedAt: null,
+                status: { in: ["draft", "rejected"] },
+                shop: { ownerId, status: "active" },
+            },
+            data: { status: "pending_review" },
+        });
+
+        if (result.count === 0) {
+            res.status(409).json({
+                code: "PRODUCT_NOT_SUBMITTABLE",
+                message: "Sản phẩm không còn đủ điều kiện để gửi duyệt.",
+            });
+            return;
+        }
+
+        res.json({ id: productId.toString(), status: "pending_review" });
+    } catch (error) {
+        console.error("Submit seller product for review failed:", error);
+        res.status(500).json({ message: "Không thể gửi sản phẩm đi duyệt." });
     }
 }

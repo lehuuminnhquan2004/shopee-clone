@@ -1,5 +1,5 @@
 import Header from './components/Header'
-import { Routes, Route, useLocation } from 'react-router'
+import { Navigate, Routes, Route, useLocation } from 'react-router'
 import { Link } from 'react-router'
 import { useState } from 'react'
 
@@ -23,6 +23,10 @@ import RequireAdmin from './auth/RequireAdmin'
 import SimulatedShippingPage from './pages/Admin/SimulatedShippingPage'
 import PurchasePage from './components/UserLayout/PurchasePage/PurchasePage'
 import SellerCreateProductPage from './pages/Seller/SellerCreateProductPage'
+import SellerDraftsPage from './pages/Seller/SellerDraftsPage'
+import SellerEditDraftPage from './pages/Seller/SellerEditDraftPage'
+import AdminProductReviewPage from './pages/Admin/AdminProductReviewPage'
+import AdminLayout from './components/admin/AdminLayout'
 
 function App() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -72,14 +76,17 @@ function App() {
 
               <Route path="orders" element={<SellerOrdersPage />} />
               <Route path="products/new" element={<SellerCreateProductPage />} />
+              <Route path="products/drafts" element={<SellerDraftsPage />} />
+              <Route path="products/drafts/:productId/edit" element={<SellerEditDraftPage />} />
             </Route>
 
           </Route>
           <Route element={<RequireAdmin />}>
-            <Route
-              path="/admin/simulated-shipping"
-              element={<SimulatedShippingPage />}
-            />
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<Navigate to="/admin/products/review" replace />} />
+              <Route path="simulated-shipping" element={<SimulatedShippingPage />} />
+              <Route path="products/review" element={<AdminProductReviewPage />} />
+            </Route>
           </Route>
           <Route
             path="*"
