@@ -139,7 +139,64 @@
 .admin-product-review__actions [role="status"] {
     margin: 0;
 }
+.admin-product-review__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+}
 
+.admin-product-review__summary > div {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.admin-product-review__summary .admin-product-review__price {
+    margin: 4px 0 0;
+    font-size: 16px;
+}
+
+.admin-product-review__thumbnail {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 64px;
+    border-radius: 6px;
+    background: #fafafa;
+    object-fit: contain;
+}
+
+.admin-product-review__dialog {
+    position: fixed;
+    inset: 0;
+    width: min(760px, calc(100% - 24px));
+    max-width: none;
+    max-height: 85dvh;
+    margin: auto;
+    padding: 0 16px 16px;       
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #e8e8e8;
+    border-radius: 8px;
+    background: #fff;
+    color: #333;
+}
+
+.admin-product-review__dialog-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    padding: 16px 0 8px;         
+    background: #fff;
+}
+.admin-product-review__dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.admin-product-review__dialog .admin-product-review__card {
+    margin-bottom: 0;
+}
 @media (max-width: 600px) {
     .admin-product-review__card {
         padding: 14px;

@@ -4,6 +4,15 @@ import type { PendingProduct } from "../../api/adminProductReviewApi";
 import { getApiErrorMessage } from "../../lib/api";
 import { formatVnd } from "../../lib/format";
 import './AdminProductReviewPage.css'
+import AdminProductReviewCardDetail from "../../components/admin/AdminProductReviewCardDetail";
+
+type ReviewDialogProps = {
+    product: PendingProduct;
+    busyId: string | null;
+    error: string | null;
+    onClose: () => void;
+    onReview: (id: string, action: "approve" | "reject") => Promise<void>;
+};
 
 export default function AdminProductReviewPage() {
     const [products, setProducts] = useState<PendingProduct[] | null>(null);
@@ -12,6 +21,9 @@ export default function AdminProductReviewPage() {
     const [reloadKey, setReloadKey] = useState(0);
     const [busyId, setBusyId] = useState<string | null>(null);
     const busyRef = useRef(false);
+
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const selectedProduct = products?.find((product) => product.id === selectedId);
 
     function reload() {
         setLoadError(null);
@@ -44,14 +56,72 @@ export default function AdminProductReviewPage() {
 
         try {
             await reviewProduct(id, action);
+            setSelectedId(null);
+            reload();
         } catch (err) {
             setActionError(getApiErrorMessage(err, "Không thể cập nhật sản phẩm."));
         } finally {
             // Tải lại cả khi có xung đột để thấy kết quả từ admin khác.
-            reload();
             busyRef.current = false;
             setBusyId(null);
         }
+    }
+
+    //Mở dialog xem chi tiết sản phẩm
+    function ReviewDialog({
+        product,
+        busyId,
+        error,
+        onClose,
+        onReview,
+    }: ReviewDialogProps) {
+        const dialogRef = useRef<HTMLDialogElement>(null);
+
+        useEffect(() => {
+            const dialog = dialogRef.current;
+            if (!dialog) return;
+
+            dialog.showModal();
+
+            return () => {
+                if (dialog.open) dialog.close();
+            };
+        }, []);
+
+        return (
+            <dialog
+                ref={dialogRef}
+                className="admin-product-review__dialog"
+                aria-label={`Chi tiết ${product.name}`}
+                onCancel={(event) => {
+                    event.preventDefault();
+                    if (busyId === null) onClose();
+                }}
+            >
+                <div className="admin-product-review__dialog-header">
+                    <button
+                        type="button"
+                        autoFocus
+                        disabled={busyId !== null}
+                        onClick={onClose}
+                    >
+                        Đóng
+                    </button>
+                </div>
+
+                {error && <p role="alert">{error}</p>}
+
+                <div className="admin-product-review__dialog-body">
+                    {error && <p role="alert">{error}</p>}
+
+                    <AdminProductReviewCardDetail
+                        product={product}
+                        busyId={busyId}
+                        onReview={onReview}
+                    />
+                </div>
+            </dialog>
+        );
     }
 
     return (
@@ -70,69 +140,53 @@ export default function AdminProductReviewPage() {
                 <p>Chưa có sản phẩm chờ duyệt.</p>
             ) : (
                 products.map((product) => (
-                    <article key={product.id} className="admin-product-review__card">
-                        <h2>{product.name}</h2>
-                        <p className="admin-product-review__meta">{product.shopName} · {product.categoryName}</p>
-                        {product.description && (
-                            <p className="admin-product-review__description">{product.description}</p>
+                    <article
+                        key={product.id}
+                        className="admin-product-review__card admin-product-review__summary"
+                    >
+                        {product.images[0] && (
+                            <img
+                                className="admin-product-review__thumbnail"
+                                src={product.images[0].url}
+                                alt=""
+                                loading="lazy"
+                            />
                         )}
 
-                        <p className="admin-product-review__price">
-                            {formatVnd(product.minPrice)}
-                            {product.minPrice !== product.maxPrice &&
-                                ` – ${formatVnd(product.maxPrice)}`}
-                        </p>
-
-                        {product.images.length > 0 && (
-                            <div className="admin-product-review__gallery">
-                                {product.images.map((image, index) => (
-                                    <img
-                                        key={image.id}
-                                        src={image.url}
-                                        alt={`${product.name}, ảnh ${index + 1}`}
-                                        loading="lazy"
-                                    />
-                                ))}
-                            </div>
-                        )}
-                        {product.optionImages.length > 0 && (
-                            <section className="admin-product-review__variants">
-                                <h3>Ảnh phân loại</h3>
-
-                                <div className="admin-product-review__gallery">
-                                    {product.optionImages.map((image) => (
-                                        <figure key={image.id}>
-                                            <img src={image.url} alt="" loading="lazy" />
-                                            <figcaption>
-                                                {image.tierName}: {image.optionName}
-                                            </figcaption>
-                                        </figure>
-                                    ))}
-                                </div>
-                            </section>
-                        )}
-
-                        <div className="admin-product-review__actions">
-                            <button
-                                className="admin-product-review__approve"
-                                type="button"
-                                disabled={busyId !== null}
-                                onClick={() => void handleReview(product.id, "approve")}
-                            >
-                                Duyệt đăng bán
-                            </button>
-                            <button
-                                className="admin-product-review__reject"
-                                type="button"
-                                disabled={busyId !== null}
-                                onClick={() => void handleReview(product.id, "reject")}
-                            >
-                                Từ chối
-                            </button>
-                            {busyId === product.id && <p role="status">Đang xử lý…</p>}
+                        <div>
+                            <h2>{product.name}</h2>
+                            <p className="admin-product-review__meta">
+                                {product.shopName} · {product.categoryName}
+                            </p>
+                            <p className="admin-product-review__price">
+                                {formatVnd(product.minPrice)}
+                                {product.minPrice !== product.maxPrice &&
+                                    ` – ${formatVnd(product.maxPrice)}`}
+                            </p>
                         </div>
+
+                        <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                                setActionError(null);
+                                setSelectedId(product.id);
+                            }}
+                        >
+                            Xem chi tiết
+                        </button>
                     </article>
                 ))
+            )}
+            {selectedProduct && (
+                <ReviewDialog
+                    key={selectedProduct.id}
+                    product={selectedProduct}
+                    busyId={busyId}
+                    error={actionError}
+                    onClose={() => setSelectedId(null)}
+                    onReview={handleReview}
+                />
             )}
         </section>
     );
