@@ -4,15 +4,7 @@ import type { PendingProduct } from "../../api/adminProductReviewApi";
 import { getApiErrorMessage } from "../../lib/api";
 import { formatVnd } from "../../lib/format";
 import './AdminProductReviewPage.css'
-import AdminProductReviewCardDetail from "../../components/admin/AdminProductReviewCardDetail";
-
-type ReviewDialogProps = {
-    product: PendingProduct;
-    busyId: string | null;
-    error: string | null;
-    onClose: () => void;
-    onReview: (id: string, action: "approve" | "reject") => Promise<void>;
-};
+import AdminProductReviewDialog from "../../components/admin/AdminProductReviewDialog";
 
 export default function AdminProductReviewPage() {
     const [products, setProducts] = useState<PendingProduct[] | null>(null);
@@ -61,73 +53,15 @@ export default function AdminProductReviewPage() {
         } catch (err) {
             setActionError(getApiErrorMessage(err, "Không thể cập nhật sản phẩm."));
         } finally {
-            // Tải lại cả khi có xung đột để thấy kết quả từ admin khác.
             busyRef.current = false;
             setBusyId(null);
         }
     }
 
-    //Mở dialog xem chi tiết sản phẩm
-    function ReviewDialog({
-        product,
-        busyId,
-        error,
-        onClose,
-        onReview,
-    }: ReviewDialogProps) {
-        const dialogRef = useRef<HTMLDialogElement>(null);
-
-        useEffect(() => {
-            const dialog = dialogRef.current;
-            if (!dialog) return;
-
-            dialog.showModal();
-
-            return () => {
-                if (dialog.open) dialog.close();
-            };
-        }, []);
-
-        return (
-            <dialog
-                ref={dialogRef}
-                className="admin-product-review__dialog"
-                aria-label={`Chi tiết ${product.name}`}
-                onCancel={(event) => {
-                    event.preventDefault();
-                    if (busyId === null) onClose();
-                }}
-            >
-                <div className="admin-product-review__dialog-header">
-                    <button
-                        type="button"
-                        autoFocus
-                        disabled={busyId !== null}
-                        onClick={onClose}
-                    >
-                        Đóng
-                    </button>
-                </div>
-
-                {error && <p role="alert">{error}</p>}
-
-                <div className="admin-product-review__dialog-body">
-                    {error && <p role="alert">{error}</p>}
-
-                    <AdminProductReviewCardDetail
-                        product={product}
-                        busyId={busyId}
-                        onReview={onReview}
-                    />
-                </div>
-            </dialog>
-        );
-    }
-
     return (
         <section className="admin-product-review">
             <h1>Duyệt sản phẩm</h1>
-            {actionError && <p role="alert">{actionError}</p>}
+            {actionError && !selectedProduct && <p role="alert">{actionError}</p>}
 
             {loadError ? (
                 <>
@@ -179,7 +113,7 @@ export default function AdminProductReviewPage() {
                 ))
             )}
             {selectedProduct && (
-                <ReviewDialog
+                <AdminProductReviewDialog
                     key={selectedProduct.id}
                     product={selectedProduct}
                     busyId={busyId}
