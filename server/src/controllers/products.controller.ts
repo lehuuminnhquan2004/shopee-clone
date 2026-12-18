@@ -1,5 +1,9 @@
 import { Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
+import { parseQuery } from "../lib/searchText.js";
+
+const SEARCH_PAGE_SIZE = 20;
+const MAX_SEARCH_PAGE = 1_000;
 
 export async function getProducts(
     _req: Request,
@@ -236,4 +240,90 @@ export async function getProductById(
         res.status(500).json({ message: "Không lấy được sản phẩm" })
     }
 
+}
+
+export async function searchProducts(
+    req: Request,
+    res: Response,
+): Promise<void> {
+    const rawQuery = req.query.q ?? "";
+    const rawPage = req.query.page ?? "1";
+
+    if (typeof rawQuery !== "string" || rawQuery.length > 300) {
+        res.status(400).json({
+            code: "INVALID_SEARCH_QUERY",
+            message: "Từ khóa tìm kiếm phải là chuỗi tối đa 300 ký tự.",
+        });
+        return;
+    }
+
+    if (
+        typeof rawPage !== "string" ||
+        !/^[1-9]\d{0,3}$/.test(rawPage) ||
+        Number(rawPage) > MAX_SEARCH_PAGE
+    ) {
+        res.status(400).json({
+            code: "INVALID_SEARCH_PAGE",
+            message: "Số trang phải từ 1 đến 1000.",
+        });
+        return;
+    }
+
+    const page = Number(rawPage);
+    const { terms } = parseQuery(rawQuery);
+
+    const pagination = {
+        page,
+        pageSize: SEARCH_PAGE_SIZE,
+        hasNextPage: false,
+    };
+
+    if (terms.length === 0) {
+        res.json({ products: [], pagination });
+        return;
+    }
+
+    try {
+        const rows = await prisma.product.findMany({
+            where: {
+                status: "active",
+                deletedAt: null,
+                shop: { status: "active" },
+                AND: terms.map((term) => ({
+                    searchText: { contains: term },
+                })),
+            },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            skip: (page - 1) * SEARCH_PAGE_SIZE,
+            take: SEARCH_PAGE_SIZE + 1,
+            select: {
+                id: true,
+                name: true,
+                minPrice: true,
+                soldCount: true,
+                images: {
+                    orderBy: [{ position: "asc" }, { id: "asc" }],
+                    take: 1,
+                    select: { url: true },
+                },
+            },
+        });
+
+        res.json({
+            products: rows.slice(0, SEARCH_PAGE_SIZE).map((product) => ({
+                id: product.id.toString(),
+                name: product.name,
+                minPrice: product.minPrice.toString(),
+                soldCount: product.soldCount,
+                imageUrl: product.images[0]?.url ?? null,
+            })),
+            pagination: {
+                ...pagination,
+                hasNextPage: rows.length > SEARCH_PAGE_SIZE,
+            },
+        });
+    } catch (error) {
+        console.error("Search products failed:", error);
+        res.status(500).json({ message: "Không thể tìm kiếm sản phẩm." });
+    }
 }

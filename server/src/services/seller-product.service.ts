@@ -5,6 +5,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import type {
     CreateSellerProductInput,
 } from "../validators/seller-product.validator.js";
+import { normalizeSearchText } from "../lib/searchText.js";
 
 export class SellerProductError extends Error {
     constructor(
@@ -71,6 +72,7 @@ export async function createSellerProduct(
         const productData = {
             categoryId: input.categoryId,
             name: input.name,
+            searchText: normalizeSearchText(input.name),
             description: input.description,
             conditionType: input.conditionType,
             weightGram: input.weightGram,

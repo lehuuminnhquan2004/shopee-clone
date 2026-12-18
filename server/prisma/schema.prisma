@@ -166,6 +166,7 @@ model Product {
   shopId        BigInt           @map("shop_id")
   categoryId    BigInt           @map("category_id")
   name          String           @db.VarChar(255)
+  searchText String @default("") @map("search_text") @db.Text
   slug          String           @unique @db.VarChar(300)
   description   String?          @db.Text
   conditionType ProductCondition @default(new) @map("condition_type")
