@@ -45,6 +45,15 @@ export type ProductDetailData={
   soldCount:number;
   images:ImageProductDetailData[];
   shop:ShopProductDetailData;
-  tiers:TierProductDetailData[];
+  tiers:TierProductDetailData[]; 
   models:ModelProductDetailData[];
 }
+
+export type SearchProductsResponse = {
+    products: ProductCardData[];
+    pagination: {
+        page: number;
+        pageSize: number;
+        hasNextPage: boolean;
+    };
+};

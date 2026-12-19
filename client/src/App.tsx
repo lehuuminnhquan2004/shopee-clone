@@ -1,7 +1,6 @@
 import Header from './components/Header'
 import { Navigate, Routes, Route, useLocation } from 'react-router'
 import { Link } from 'react-router'
-import { useState } from 'react'
 
 
 
@@ -27,9 +26,9 @@ import SellerDraftsPage from './pages/Seller/SellerDraftsPage'
 import SellerEditDraftPage from './pages/Seller/SellerEditDraftPage'
 import AdminProductReviewPage from './pages/Admin/AdminProductReviewPage'
 import AdminLayout from './components/admin/AdminLayout'
+import SearchResultsPage from './pages/SearchResultsPage'
 
 function App() {
-  const [searchTerm, setSearchTerm] = useState('');
 
   const { pathname, search } = useLocation();
   const isAuthPage = ['/auth', '/auth/'].includes(pathname);
@@ -37,19 +36,15 @@ function App() {
   const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
 
 
-  const usesBuyerLayout = !isAuthPage && !isSellerPage &&!isAdminPage;
+  const usesBuyerLayout = !isAuthPage && !isSellerPage && !isAdminPage;
   return (
     <>
-      {usesBuyerLayout && (
-        <Header
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-        />
-      )}
+      {usesBuyerLayout && <Header />}
 
       <main className={usesBuyerLayout ? "container page-content" : undefined}>
         <Routes>
-          <Route path='/' element={<HomePage searchTerm={searchTerm} />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/search" element={<SearchResultsPage />} />
           <Route path='/products/:productId' element={<ProductDetailPage />} />
           <Route path="/categories/:categoryId" element={<CategoryPage />} />
           <Route path='/auth' element={<AuthPage />} />

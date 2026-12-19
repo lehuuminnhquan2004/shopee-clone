@@ -319,7 +319,7 @@ export async function searchProducts(
             })),
             pagination: {
                 ...pagination,
-                hasNextPage: rows.length > SEARCH_PAGE_SIZE,
+                hasNextPage: page < MAX_SEARCH_PAGE && rows.length > SEARCH_PAGE_SIZE,
             },
         });
     } catch (error) {

@@ -4,25 +4,55 @@ import './Header.css'
 import { UserMenu } from './HeaderAuth/UserMenu';
 import { getCartItems } from '../api/cartApi';
 import { useAuth } from '../auth/AuthContext';
-import { Link, useLocation } from 'react-router';
+import type { FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 
 
-type HeaderProps = {
-    searchTerm: string;
-    onSearchChange: (value: string) => void;
+function HeaderSearchForm({ initialQuery }: { initialQuery: string }) {
+    const [value, setValue] = useState(initialQuery);
+    const navigate = useNavigate();
+
+    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        const query = value.trim();
+        if (!query) return;
+
+        const params = new URLSearchParams({ q: query });
+        void navigate(`/search?${params.toString()}`);
+    }
+
+    return (
+        <form className="header-search" role="search" onSubmit={handleSubmit}>
+            <input
+                className="search-input"
+                type="search"
+                placeholder="Tìm kiếm sản phẩm..."
+                aria-label="Tìm kiếm sản phẩm"
+                maxLength={300}
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+            />
+
+            <button type="submit" disabled={!value.trim()}>
+                Tìm
+            </button>
+        </form>
+    );
 }
 
 
 
-export default function Header({
-    searchTerm,
-    onSearchChange,
-}: HeaderProps) {
+export default function Header() {
     const { session } = useAuth();
     const userId = session?.user.id;
 
-    const { pathname } = useLocation()
-    const isCartPage = pathname.startsWith('/cart')
+    const { pathname, search } = useLocation();
+    const initialQuery = pathname === "/search"
+        ? new URLSearchParams(search).get("q") ?? ""
+        : "";
+
+    const isCartPage = pathname.startsWith("/cart");
 
     // Ghi nhớ số lượng này thuộc tài khoản nào.
     const [cartCount, setCartCount] = useState<{
@@ -88,13 +118,7 @@ export default function Header({
             <div className="container header-content">
                 <h1 className="site-name"><Link to='/'>MiQ</Link></h1>
                 {isCartPage && <h1 className='name-page'>| Giỏ hàng</h1>}
-                <input
-                    className="search-input"
-                    type="search"
-                    placeholder="Tìm kiếm sản phẩm..."
-                    aria-label="Tìm kiếm sản phẩm"
-                    value={searchTerm}
-                    onChange={(event) => onSearchChange(event.target.value)} />
+                <HeaderSearchForm key={initialQuery} initialQuery={initialQuery} />
                 <CartIcon count={countCart} />
             </div>
         </header>
