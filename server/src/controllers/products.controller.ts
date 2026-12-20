@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { parseQuery } from "../lib/searchText.js";
+import { findSearchProducts, PRODUCT_SEARCH_SORTS } from "../services/product-search.service.js";
 
 const SEARCH_PAGE_SIZE = 20;
 const MAX_SEARCH_PAGE = 1_000;
@@ -248,6 +249,7 @@ export async function searchProducts(
 ): Promise<void> {
     const rawQuery = req.query.q ?? "";
     const rawPage = req.query.page ?? "1";
+    const rawSort = req.query.sort ?? "relevance";
 
     if (typeof rawQuery !== "string" || rawQuery.length > 300) {
         res.status(400).json({
@@ -270,7 +272,7 @@ export async function searchProducts(
     }
 
     const page = Number(rawPage);
-    const { terms } = parseQuery(rawQuery);
+    const { normalized, terms } = parseQuery(rawQuery);
 
     const pagination = {
         page,
@@ -278,45 +280,31 @@ export async function searchProducts(
         hasNextPage: false,
     };
 
+    const sort = PRODUCT_SEARCH_SORTS.find((value) => value === rawSort);
+    if (!sort) {
+        res.status(400).json({
+            code: "INVALID_SEARCH_SORT",
+            message: "Kiểu sắp xếp không hợp lệ.",
+        });
+        return;
+    }
+
     if (terms.length === 0) {
         res.json({ products: [], pagination });
         return;
     }
 
     try {
-        const rows = await prisma.product.findMany({
-            where: {
-                status: "active",
-                deletedAt: null,
-                shop: { status: "active" },
-                AND: terms.map((term) => ({
-                    searchText: { contains: term },
-                })),
-            },
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            skip: (page - 1) * SEARCH_PAGE_SIZE,
-            take: SEARCH_PAGE_SIZE + 1,
-            select: {
-                id: true,
-                name: true,
-                minPrice: true,
-                soldCount: true,
-                images: {
-                    orderBy: [{ position: "asc" }, { id: "asc" }],
-                    take: 1,
-                    select: { url: true },
-                },
-            },
+        const rows = await findSearchProducts({
+            normalized,
+            terms,
+            sort,
+            limit: SEARCH_PAGE_SIZE + 1,
+            offset: (page - 1) * SEARCH_PAGE_SIZE,
         });
 
         res.json({
-            products: rows.slice(0, SEARCH_PAGE_SIZE).map((product) => ({
-                id: product.id.toString(),
-                name: product.name,
-                minPrice: product.minPrice.toString(),
-                soldCount: product.soldCount,
-                imageUrl: product.images[0]?.url ?? null,
-            })),
+            products: rows.slice(0, SEARCH_PAGE_SIZE),
             pagination: {
                 ...pagination,
                 hasNextPage: page < MAX_SEARCH_PAGE && rows.length > SEARCH_PAGE_SIZE,

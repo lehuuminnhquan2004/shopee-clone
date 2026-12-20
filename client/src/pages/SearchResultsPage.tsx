@@ -4,22 +4,31 @@ import { searchProducts } from "../api/productsApi";
 import ProductCard from "../components/products/ProductCard";
 import { getApiErrorMessage } from "../lib/api";
 import "../components/products/ProductSection.css";
-import type { SearchProductsResponse } from "../types/product";
+import type { ProductSearchSort, SearchProductsResponse } from "../types/product";
 
 type SearchResult =
     | { data: SearchProductsResponse }
     | { error: string };
 
-function searchPageUrl(query: string, page: number) {
+const SORT_OPTIONS = [
+    { value: "relevance", label: "Liên quan" },
+    { value: "newest", label: "Mới nhất" },
+    { value: "best_selling", label: "Bán chạy" },
+    { value: "price_asc", label: "Giá thấp đến cao" },
+    { value: "price_desc", label: "Giá cao đến thấp" },
+] as const satisfies readonly { value: ProductSearchSort; label: string }[];
+
+function searchPageUrl(query: string, page: number, sort: ProductSearchSort) {
     const params = new URLSearchParams({
         q: query,
         page: String(page),
+        sort,
     });
 
     return `/search?${params.toString()}`;
 }
 
-function SearchResults({ query, page }: { query: string; page: number }) {
+function SearchResults({ query, page,sort }: { query: string; page: number;sort:ProductSearchSort }) {
     const [result, setResult] = useState<SearchResult | null>(null);
     const [retry, setRetry] = useState(0);
 
@@ -28,7 +37,7 @@ function SearchResults({ query, page }: { query: string; page: number }) {
 
         async function load() {
             try {
-                const data = await searchProducts(query, page, controller.signal);
+                const data = await searchProducts(query, page,sort,controller.signal);
                 if (!controller.signal.aborted) setResult({ data });
             } catch (err: unknown) {
                 if (!controller.signal.aborted) {
@@ -45,7 +54,7 @@ function SearchResults({ query, page }: { query: string; page: number }) {
         void load();
 
         return () => controller.abort();
-    }, [query, page, retry]);
+    }, [query, page, retry,sort]);
 
     if (!result) {
         return <p role="status">Đang tìm sản phẩm…</p>;
@@ -85,7 +94,7 @@ function SearchResults({ query, page }: { query: string; page: number }) {
             {(page > 1 || pagination.hasNextPage) && (
                 <nav aria-label="Phân trang kết quả tìm kiếm">
                     {page > 1 && (
-                        <Link to={searchPageUrl(query, page - 1)}>
+                        <Link to={searchPageUrl(query, page - 1,sort)}>
                             Trang trước
                         </Link>
                     )}
@@ -93,7 +102,7 @@ function SearchResults({ query, page }: { query: string; page: number }) {
                     <span> Trang {page} </span>
 
                     {pagination.hasNextPage && (
-                        <Link to={searchPageUrl(query, page + 1)}>
+                        <Link to={searchPageUrl(query, page + 1,sort)}>
                             Trang sau
                         </Link>
                     )}
@@ -104,7 +113,9 @@ function SearchResults({ query, page }: { query: string; page: number }) {
 }
 
 export default function SearchResultsPage() {
-    const [params] = useSearchParams();
+    const [params, setParams] = useSearchParams();
+    const rawSort = params.get("sort");
+    const sort = SORT_OPTIONS.find((option) => option.value === rawSort)?.value ?? "relevance";
     const query = (params.get("q") ?? "").trim();
     const rawPage = params.get("page") ?? "1";
 
@@ -115,12 +126,37 @@ export default function SearchResultsPage() {
     return (
         <section>
             <h1>{query ? `Kết quả cho “${query}”` : "Tìm kiếm sản phẩm"}</h1>
+            {query && (
+                <label>
+                    Sắp xếp theo{" "}
+                    <select
+                        value={sort}
+                        onChange={(event) => {
+                            const value = event.currentTarget.value;
 
+                            setParams((current) => {
+                                const next = new URLSearchParams(current);
+                                next.set("sort", value);
+                                next.delete("page");
+                                return next;
+                            });
+                        }}
+                    >
+                        {SORT_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                                {option.label}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
             {query ? (
+
                 <SearchResults
-                    key={JSON.stringify([query, page])}
+                    key={JSON.stringify([query, page,sort])}
                     query={query}
                     page={page}
+                    sort={sort}
                 />
             ) : (
                 <p>Nhập từ khóa vào ô tìm kiếm để xem sản phẩm.</p>

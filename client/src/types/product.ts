@@ -57,3 +57,10 @@ export type SearchProductsResponse = {
         hasNextPage: boolean;
     };
 };
+
+export type ProductSearchSort =
+    | "relevance"
+    | "newest"
+    | "best_selling"
+    | "price_asc"
+    | "price_desc";
