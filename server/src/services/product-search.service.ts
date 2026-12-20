@@ -50,7 +50,7 @@ function buildOrderBy(sort: ProductSearchSort, normalized: string) {
                             WHEN p."search_text" LIKE ${normalized + " %"} THEN 0.9
                             WHEN (' ' || p."search_text" || ' ')
                                  LIKE ${"% " + normalized + " %"} THEN 0.8
-                            ELSE 0.7 * similarity(p."search_text", ${normalized})
+                            ELSE 0.7 * word_similarity(${normalized}, p."search_text")
                         END
                     )
                     + 0.25 * LEAST(LN(1.0 + p."sold_count") / 10.0, 1.0)
