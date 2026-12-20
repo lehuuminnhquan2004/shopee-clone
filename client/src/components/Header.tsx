@@ -6,6 +6,7 @@ import { getCartItems } from '../api/cartApi';
 import { useAuth } from '../auth/AuthContext';
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { FiSearch } from "react-icons/fi"
 
 
 function HeaderSearchForm({ initialQuery }: { initialQuery: string }) {
@@ -35,7 +36,7 @@ function HeaderSearchForm({ initialQuery }: { initialQuery: string }) {
             />
 
             <button type="submit" disabled={!value.trim()}>
-                Tìm
+                <FiSearch />
             </button>
         </form>
     );

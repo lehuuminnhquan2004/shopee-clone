@@ -51,6 +51,7 @@ export type ProductDetailData={
 
 export type SearchProductsResponse = {
     products: ProductCardData[];
+    matchType:"exact" | "fuzzy";
     pagination: {
         page: number;
         pageSize: number;

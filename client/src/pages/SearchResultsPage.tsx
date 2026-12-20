@@ -5,6 +5,7 @@ import ProductCard from "../components/products/ProductCard";
 import { getApiErrorMessage } from "../lib/api";
 import "../components/products/ProductSection.css";
 import type { ProductSearchSort, SearchProductsResponse } from "../types/product";
+import "./SearchResultsPage.css"
 
 type SearchResult =
     | { data: SearchProductsResponse }
@@ -28,7 +29,7 @@ function searchPageUrl(query: string, page: number, sort: ProductSearchSort) {
     return `/search?${params.toString()}`;
 }
 
-function SearchResults({ query, page,sort }: { query: string; page: number;sort:ProductSearchSort }) {
+function SearchResults({ query, page, sort }: { query: string; page: number; sort: ProductSearchSort }) {
     const [result, setResult] = useState<SearchResult | null>(null);
     const [retry, setRetry] = useState(0);
 
@@ -37,7 +38,7 @@ function SearchResults({ query, page,sort }: { query: string; page: number;sort:
 
         async function load() {
             try {
-                const data = await searchProducts(query, page,sort,controller.signal);
+                const data = await searchProducts(query, page, sort, controller.signal);
                 if (!controller.signal.aborted) setResult({ data });
             } catch (err: unknown) {
                 if (!controller.signal.aborted) {
@@ -54,7 +55,7 @@ function SearchResults({ query, page,sort }: { query: string; page: number;sort:
         void load();
 
         return () => controller.abort();
-    }, [query, page, retry,sort]);
+    }, [query, page, retry, sort]);
 
     if (!result) {
         return <p role="status">Đang tìm sản phẩm…</p>;
@@ -77,24 +78,27 @@ function SearchResults({ query, page,sort }: { query: string; page: number;sort:
         );
     }
 
-    const { products, pagination } = result.data;
+    const { products, matchType, pagination } = result.data;
 
     return (
         <>
             {products.length === 0 ? (
                 <p>Không tìm thấy sản phẩm trên trang này.</p>
             ) : (
-                <div className="product-grid">
-                    {products.map((product) => (
-                        <ProductCard key={product.id} product={product} />
-                    ))}
-                </div>
+                <>
+                    {matchType === "fuzzy" ? <p>Kết quả gần giống</p> : ""}
+                    <div className="product-grid">
+                        {products.map((product) => (
+                            <ProductCard key={product.id} product={product} />
+                        ))}
+                    </div>
+                </>
             )}
 
             {(page > 1 || pagination.hasNextPage) && (
                 <nav aria-label="Phân trang kết quả tìm kiếm">
                     {page > 1 && (
-                        <Link to={searchPageUrl(query, page - 1,sort)}>
+                        <Link to={searchPageUrl(query, page - 1, sort)}>
                             Trang trước
                         </Link>
                     )}
@@ -102,7 +106,7 @@ function SearchResults({ query, page,sort }: { query: string; page: number;sort:
                     <span> Trang {page} </span>
 
                     {pagination.hasNextPage && (
-                        <Link to={searchPageUrl(query, page + 1,sort)}>
+                        <Link to={searchPageUrl(query, page + 1, sort)}>
                             Trang sau
                         </Link>
                     )}
@@ -125,10 +129,8 @@ export default function SearchResultsPage() {
 
     return (
         <section>
-            <h1>{query ? `Kết quả cho “${query}”` : "Tìm kiếm sản phẩm"}</h1>
             {query && (
-                <label>
-                    Sắp xếp theo{" "}
+                <label className="search-results__sort">
                     <select
                         value={sort}
                         onChange={(event) => {
@@ -153,7 +155,7 @@ export default function SearchResultsPage() {
             {query ? (
 
                 <SearchResults
-                    key={JSON.stringify([query, page,sort])}
+                    key={JSON.stringify([query, page, sort])}
                     query={query}
                     page={page}
                     sort={sort}

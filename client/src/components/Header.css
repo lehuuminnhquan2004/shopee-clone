@@ -16,6 +16,7 @@
   margin: 0;
   font-size: 48px;
 }
+
 .name-page {
   margin: 0;
   font-size: 24px;
@@ -23,7 +24,9 @@
 
 
 .header-search {
+  background-color: #fff;
   display: flex;
+  border-radius: 6px;
   flex: 1;
   align-items: stretch;
   gap: 8px;
@@ -43,11 +46,12 @@
 
 .header-search button {
   flex-shrink: 0;
+
   padding: 8px 14px;
   border: 1px solid #fff;
   border-radius: 6px;
-  background: #fff;
-  color: #0b5ed7;
+  background: #008cff;
+  color: #ffffff;
   cursor: pointer;
 }
 
@@ -75,6 +79,7 @@
   .site-name {
     display: none;
   }
+
   .header-content {
     display: flex;
     flex-direction: row;

@@ -18,6 +18,13 @@ type SearchProductRow = {
     soldCount: number;
     imageUrl: string | null;
 };
+export type SearchMatchType = "exact" | "fuzzy";
+
+type SearchProductResult = {
+    data: SearchProductRow[];
+    matchType: SearchMatchType;
+};
+
 
 type SearchInput = {
     normalized: string;
@@ -67,17 +74,23 @@ function buildOrderBy(sort: ProductSearchSort, normalized: string) {
             `;
     }
 }
+const searchableProducts = Prisma.sql`
+    FROM "products" AS p
+    JOIN "shops" AS shop ON shop."id" = p."shop_id"
+    WHERE p."status" = 'active'
+      AND p."deleted_at" IS NULL
+      AND shop."status" = 'active'
+`;
 
-export async function findSearchProducts(input: SearchInput): Promise<SearchProductRow[]> {
-    if (input.terms.length === 0) return [];
 
-    const termFilters = input.terms.map((term) =>
-        Prisma.sql`p."search_text" LIKE ${"%" + term + "%"}`,
-    );
-
+function fetchSearchPage(
+    tx: Prisma.TransactionClient,
+    input: SearchInput,
+    termFilter: Prisma.Sql,
+): Promise<SearchProductRow[]> {
     const orderBy = buildOrderBy(input.sort, input.normalized);
 
-    return prisma.$queryRaw<SearchProductRow[]>(Prisma.sql`
+    return tx.$queryRaw<SearchProductRow[]>(Prisma.sql`
         SELECT
             p."id"::text AS "id",
             p."name",
@@ -90,14 +103,52 @@ export async function findSearchProducts(input: SearchInput): Promise<SearchProd
                 ORDER BY image."position" ASC, image."id" ASC
                 LIMIT 1
             ) AS "imageUrl"
-        FROM "products" AS p
-        JOIN "shops" AS shop ON shop."id" = p."shop_id"
-        WHERE p."status" = 'active'
-          AND p."deleted_at" IS NULL
-          AND shop."status" = 'active'
-          AND ${Prisma.join(termFilters, " AND ")}
+        ${searchableProducts}
+          AND ${termFilter}
         ORDER BY ${orderBy}
         LIMIT ${input.limit}
         OFFSET ${input.offset}
     `);
+}
+
+export async function findSearchProducts(
+    input: SearchInput,
+): Promise<SearchProductResult> {
+    if (input.terms.length === 0) return { data: [], matchType: "exact" };
+
+    const exactTerms = input.terms.map((term) =>
+        Prisma.sql`p."search_text" LIKE ${"%" + term + "%"}`,
+    );
+    const exactFilter = Prisma.join(exactTerms, " AND ");
+
+    return prisma.$transaction(async (tx) => {
+        const exactRows = await fetchSearchPage(tx, input, exactFilter);
+        if (exactRows.length > 0) return { data: exactRows, matchType: "exact" };
+
+        if (input.offset > 0) {
+            const [match] = await tx.$queryRaw<{ found: boolean }[]>(Prisma.sql`
+                SELECT EXISTS (
+                    SELECT 1 ${searchableProducts} AND ${exactFilter}
+                ) AS "found"
+            `);
+            if (match?.found) return { data: [], matchType: "exact" };   // hết trang của nhóm chính xác
+        }
+
+        if (!input.terms.some((term) => term.length >= 3)) {
+            return { data: [], matchType: "exact" };                      // không có gì để tìm mờ
+        }
+
+        await tx.$queryRaw`
+            SELECT set_config('pg_trgm.word_similarity_threshold', '0.40', true)
+        `;
+
+        const fuzzyTerms = input.terms.map((term, index) => {
+            const exact = exactTerms[index];
+            if (term.length < 3) return exact;
+            return Prisma.sql`(${exact} OR p."search_text" %> ${term})`;
+        });
+
+        const data = await fetchSearchPage(tx, input, Prisma.join(fuzzyTerms, " AND "));
+        return { data, matchType: "fuzzy" };
+    }, { isolationLevel: "RepeatableRead" });
 }

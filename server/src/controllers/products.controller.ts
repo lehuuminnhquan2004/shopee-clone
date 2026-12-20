@@ -290,7 +290,7 @@ export async function searchProducts(
     }
 
     if (terms.length === 0) {
-        res.json({ products: [], pagination });
+        res.json({ products: [], matchType: "exact", pagination });
         return;
     }
 
@@ -304,10 +304,11 @@ export async function searchProducts(
         });
 
         res.json({
-            products: rows.slice(0, SEARCH_PAGE_SIZE),
+            products: rows.data.slice(0, SEARCH_PAGE_SIZE),
+            matchType:rows.matchType,
             pagination: {
                 ...pagination,
-                hasNextPage: page < MAX_SEARCH_PAGE && rows.length > SEARCH_PAGE_SIZE,
+                hasNextPage: page < MAX_SEARCH_PAGE && rows.data.length > SEARCH_PAGE_SIZE,
             },
         });
     } catch (error) {
