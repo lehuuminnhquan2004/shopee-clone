@@ -55,6 +55,7 @@ export type SearchProductsResponse = {
     pagination: {
         page: number;
         pageSize: number;
+        totalPages: number;
         hasNextPage: boolean;
     };
 };

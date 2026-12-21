@@ -4,6 +4,8 @@ import { getProducts, getCategoryProducts } from '../../api/productsApi'
 import { getApiErrorMessage } from '../../lib/api'
 import ProductCard from './ProductCard'
 import './ProductSection.css'
+import Pagination from './Pagination'
+
 
 export type ProductSort =
   | "newest"
@@ -18,6 +20,11 @@ type ProductSectionProps = {
   minPrice?: string;
   maxPrice?: string;
   minRating?: string;
+  pagination?: {
+    page: number;
+    pageSize: number;
+    getPageUrl: (page: number) => string;
+  };
 };
 
 export default function ProductSection({
@@ -27,6 +34,7 @@ export default function ProductSection({
   minPrice,
   maxPrice,
   minRating,
+  pagination,
 }: ProductSectionProps) {
   const [products, setProducts] = useState<ProductCardData[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -50,6 +58,19 @@ export default function ProductSection({
       return sort === "price_asc" ? comparison : -comparison;
     });
   }
+
+
+  const totalPages = pagination
+    ? Math.ceil(displayedProducts.length / pagination.pageSize)
+    : 0;
+
+  const startIndex = pagination
+    ? (pagination.page - 1) * pagination.pageSize
+    : 0;
+
+  const pageProducts = pagination
+    ? displayedProducts.slice(startIndex, startIndex + pagination.pageSize)
+    : displayedProducts;
 
   useEffect(() => {
     const controller = new AbortController()
@@ -102,13 +123,27 @@ export default function ProductSection({
         <p>Không tìm thấy sản phẩm</p>
       )}
 
-      {!loading && !error && displayedProducts.length > 0 && (
+      {!loading && !error && pageProducts.length > 0 && (
         <div className="product-grid">
-          {displayedProducts.map((product) => (
+          {pageProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
       )}
+
+      {!loading && !error && displayedProducts.length > 0 && pageProducts.length === 0 && (
+        <p>Không có sản phẩm trên trang này.</p>
+      )}
+
+      {!loading && !error && pagination && (
+        <Pagination
+          page={pagination.page}
+          totalPages={totalPages}
+          getPageUrl={pagination.getPageUrl}
+          ariaLabel="Phân trang sản phẩm trong danh mục"
+        />
+      )}
     </section>
+
   )
 }

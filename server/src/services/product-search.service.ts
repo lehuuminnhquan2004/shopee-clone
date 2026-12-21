@@ -23,6 +23,7 @@ export type SearchMatchType = "exact" | "fuzzy";
 type SearchProductResult = {
     data: SearchProductRow[];
     matchType: SearchMatchType;
+    totalCount: bigint
 };
 
 
@@ -112,10 +113,10 @@ function buildSearchScope(input: SearchInput): Prisma.Sql {
     const maxPriceFilter = input.maxPrice === undefined
         ? Prisma.empty
         : Prisma.sql`AND p."min_price" <= ${input.maxPrice}`;
-        
+
     const minRatingFilter = input.minRating === undefined
-    ? Prisma.empty
-    : Prisma.sql`
+        ? Prisma.empty
+        : Prisma.sql`
         AND p."rating_count" > 0
         AND p."rating_avg" >= ${input.minRating}
     `;
@@ -158,11 +159,25 @@ function fetchSearchPage(
         OFFSET ${input.offset}
     `);
 }
+//Tổng số sản phẩm khớp truy vấn
+async function countSearchMatches(
+    tx: Prisma.TransactionClient,
+    scope: Prisma.Sql,
+    termFilter: Prisma.Sql,
+): Promise<bigint> {
+    const [row] = await tx.$queryRaw<{ total: bigint }[]>(Prisma.sql`
+        SELECT COUNT(*) AS "total"
+        ${scope}
+          AND ${termFilter}
+    `);
+
+    return row?.total ?? 0n;
+}
 
 export async function findSearchProducts(
     input: SearchInput,
 ): Promise<SearchProductResult> {
-    if (input.terms.length === 0) return { data: [], matchType: "exact" };
+    if (input.terms.length === 0) return { data: [], matchType: "exact", totalCount: 0n };
 
     const scope = buildSearchScope(input);
 
@@ -172,20 +187,15 @@ export async function findSearchProducts(
     const exactFilter = Prisma.join(exactTerms, " AND ");
 
     return prisma.$transaction(async (tx) => {
-        const exactRows = await fetchSearchPage(tx, input, scope, exactFilter); 
-        if (exactRows.length > 0) return { data: exactRows, matchType: "exact" };
+        const exactCount = await countSearchMatches(tx, scope, exactFilter);
 
-        if (input.offset > 0) {
-            const [match] = await tx.$queryRaw<{ found: boolean }[]>(Prisma.sql`
-                SELECT EXISTS (
-                    SELECT 1 ${scope} AND ${exactFilter}
-                ) AS "found"
-            `);
-            if (match?.found) return { data: [], matchType: "exact" };   // hết trang của nhóm chính xác
+        if (exactCount > 0n) {
+            const data = await fetchSearchPage(tx, input, scope, exactFilter);
+            return { data, matchType: "exact", totalCount: exactCount };
         }
 
         if (!input.terms.some((term) => term.length >= 3)) {
-            return { data: [], matchType: "exact" };                      // không có gì để tìm mờ
+            return { data: [], matchType: "exact", totalCount: 0n };
         }
 
         await tx.$queryRaw`
@@ -198,12 +208,9 @@ export async function findSearchProducts(
             return Prisma.sql`(${exact} OR p."search_text" %> ${term})`;
         });
 
-        const data = await fetchSearchPage(
-            tx,
-            input,
-            scope,
-            Prisma.join(fuzzyTerms, " AND "),
-        );
-        return { data, matchType: "fuzzy" };
+        const fuzzyFilter = Prisma.join(fuzzyTerms, " AND ");
+        const totalCount = await countSearchMatches(tx, scope, fuzzyFilter);
+        const data = await fetchSearchPage(tx, input, scope, fuzzyFilter);
+        return { data, matchType: "fuzzy", totalCount };
     }, { isolationLevel: "RepeatableRead" });
 }

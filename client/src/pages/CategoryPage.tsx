@@ -30,6 +30,18 @@ export default function CategoryPage() {
             ? requestedSort
             : "newest";
 
+    const rawPage = searchParams.get("page") ?? "1";
+    const page = /^[1-9]\d*$/.test(rawPage) && Number.isSafeInteger(Number(rawPage))
+        ? Number(rawPage)
+        : 1;
+
+    function categoryPageUrl(nextPage: number) {
+        const next = new URLSearchParams(searchParams);
+        next.set("page", String(nextPage));
+
+        return `/categories/${encodeURIComponent(categoryId ?? "")}?${next.toString()}`;
+    }
+
     // Chỉ dùng ID con sau khi xác nhận nó thuộc đúng danh mục cha.
     const currentParent = parent?.id === categoryId ? parent : null;
     const selectedChild = currentParent
@@ -43,6 +55,7 @@ export default function CategoryPage() {
             const next = new URLSearchParams(current);
             if (value) next.set(field, value);
             else next.delete(field);
+            next.delete("page");
             return next;
         });
     }
@@ -165,12 +178,17 @@ export default function CategoryPage() {
                         </div>
 
                         <ProductSection
-                            key={JSON.stringify([selectedCategoryId, minPrice, maxPrice,minRating])}
+                            key={JSON.stringify([selectedCategoryId, minPrice, maxPrice, minRating])}
                             categoryId={selectedCategoryId}
                             sort={sort}
                             minPrice={minPrice}
                             maxPrice={maxPrice}
                             minRating={minRating}
+                            pagination={{
+                                page,
+                                pageSize: 20,
+                                getPageUrl: categoryPageUrl,
+                            }}
                         />
                     </>
                 )}

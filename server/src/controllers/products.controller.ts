@@ -350,6 +350,7 @@ export async function searchProducts(
     const pagination = {
         page,
         pageSize: SEARCH_PAGE_SIZE,
+        totalPages: 0,
         hasNextPage: false,
     };
 
@@ -407,16 +408,21 @@ export async function searchProducts(
             categoryId,
             ...priceRange,
             minRating,
-            limit: SEARCH_PAGE_SIZE + 1,
+            limit: SEARCH_PAGE_SIZE,
             offset: (page - 1) * SEARCH_PAGE_SIZE,
         });
+        const totalPages = Math.min(
+            MAX_SEARCH_PAGE,
+            Math.ceil(Number(rows.totalCount) / SEARCH_PAGE_SIZE),
+        );
 
         res.json({
             products: rows.data.slice(0, SEARCH_PAGE_SIZE),
             matchType: rows.matchType,
             pagination: {
                 ...pagination,
-                hasNextPage: page < MAX_SEARCH_PAGE && rows.data.length > SEARCH_PAGE_SIZE,
+                totalPages,
+                hasNextPage: page < totalPages,
             },
         });
     } catch (error) {

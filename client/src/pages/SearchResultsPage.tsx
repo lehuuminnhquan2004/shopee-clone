@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { searchProducts } from "../api/productsApi";
 import ProductCard from "../components/products/ProductCard";
 import { getApiErrorMessage } from "../lib/api";
@@ -7,6 +7,7 @@ import "../components/products/ProductSection.css";
 import type { ProductSearchSort, SearchProductsResponse } from "../types/product";
 import "./SearchResultsPage.css"
 import ProductFilters from "../components/products/ProductFilters";
+import Pagination from "../components/products/Pagination";
 
 type SearchResult =
     | { data: SearchProductsResponse }
@@ -105,21 +106,12 @@ function SearchResults({ query, page, sort }: { query: string; page: number; sor
             )}
 
             {(page > 1 || pagination.hasNextPage) && (
-                <nav aria-label="Phân trang kết quả tìm kiếm">
-                    {page > 1 && (
-                        <Link to={searchPageUrl(params, page - 1)}>
-                            Trang trước
-                        </Link>
-                    )}
-
-                    <span> Trang {page} </span>
-
-                    {pagination.hasNextPage && (
-                        <Link to={searchPageUrl(params, page + 1)}>
-                            Trang sau
-                        </Link>
-                    )}
-                </nav>
+                <Pagination
+                    page={page}
+                    totalPages={pagination.totalPages}
+                    getPageUrl={(nextPage) => searchPageUrl(params, nextPage)}
+                    ariaLabel="Phân trang kết quả tìm kiếm"
+                />
             )}
         </>
     );
