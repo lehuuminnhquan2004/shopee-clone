@@ -32,6 +32,9 @@ type SearchInput = {
     sort: ProductSearchSort;
     limit: number;
     offset: number;
+    categoryId?: bigint;
+    minPrice?: bigint;
+    maxPrice?: bigint;
 };
 
 function buildOrderBy(sort: ProductSearchSort, normalized: string) {
@@ -82,10 +85,46 @@ const searchableProducts = Prisma.sql`
       AND shop."status" = 'active'
 `;
 
+function buildSearchScope(input: SearchInput): Prisma.Sql {
+    const categoryFilter = input.categoryId === undefined
+        ? Prisma.empty
+        : Prisma.sql`
+            AND EXISTS (
+                SELECT 1
+                FROM "categories" AS selected
+                JOIN "categories" AS assigned
+                  ON assigned."id" = p."category_id"
+                WHERE selected."id" = ${input.categoryId}
+                  AND selected."is_active" = TRUE
+                  AND assigned."is_active" = TRUE
+                  AND (
+                      assigned."id" = selected."id"
+                      OR assigned."parent_id" = selected."id"
+                  )
+            )
+        `;
+
+    const minPriceFilter = input.minPrice === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND p."min_price" >= ${input.minPrice}`;
+
+    const maxPriceFilter = input.maxPrice === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND p."min_price" <= ${input.maxPrice}`;
+
+    return Prisma.sql`
+        ${searchableProducts}
+        ${categoryFilter}
+        ${minPriceFilter}
+        ${maxPriceFilter}
+    `;
+}
+
 
 function fetchSearchPage(
     tx: Prisma.TransactionClient,
     input: SearchInput,
+    scope: Prisma.Sql,
     termFilter: Prisma.Sql,
 ): Promise<SearchProductRow[]> {
     const orderBy = buildOrderBy(input.sort, input.normalized);
@@ -103,7 +142,7 @@ function fetchSearchPage(
                 ORDER BY image."position" ASC, image."id" ASC
                 LIMIT 1
             ) AS "imageUrl"
-        ${searchableProducts}
+        ${scope}
           AND ${termFilter}
         ORDER BY ${orderBy}
         LIMIT ${input.limit}
@@ -116,19 +155,21 @@ export async function findSearchProducts(
 ): Promise<SearchProductResult> {
     if (input.terms.length === 0) return { data: [], matchType: "exact" };
 
+    const scope = buildSearchScope(input);
+
     const exactTerms = input.terms.map((term) =>
         Prisma.sql`p."search_text" LIKE ${"%" + term + "%"}`,
     );
     const exactFilter = Prisma.join(exactTerms, " AND ");
 
     return prisma.$transaction(async (tx) => {
-        const exactRows = await fetchSearchPage(tx, input, exactFilter);
+        const exactRows = await fetchSearchPage(tx, input, scope, exactFilter);
         if (exactRows.length > 0) return { data: exactRows, matchType: "exact" };
 
         if (input.offset > 0) {
             const [match] = await tx.$queryRaw<{ found: boolean }[]>(Prisma.sql`
                 SELECT EXISTS (
-                    SELECT 1 ${searchableProducts} AND ${exactFilter}
+                    SELECT 1 ${scope} AND ${exactFilter}
                 ) AS "found"
             `);
             if (match?.found) return { data: [], matchType: "exact" };   // hết trang của nhóm chính xác
@@ -148,7 +189,12 @@ export async function findSearchProducts(
             return Prisma.sql`(${exact} OR p."search_text" %> ${term})`;
         });
 
-        const data = await fetchSearchPage(tx, input, Prisma.join(fuzzyTerms, " AND "));
+        const data = await fetchSearchPage(
+            tx,
+            input,
+            scope,
+            Prisma.join(fuzzyTerms, " AND "),
+        );
         return { data, matchType: "fuzzy" };
     }, { isolationLevel: "RepeatableRead" });
 }

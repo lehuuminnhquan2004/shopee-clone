@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../lib/api";
 import "../components/products/ProductSection.css";
 import type { ProductSearchSort, SearchProductsResponse } from "../types/product";
 import "./SearchResultsPage.css"
+import ProductFilters from "../components/products/ProductFilters";
 
 type SearchResult =
     | { data: SearchProductsResponse }
@@ -19,26 +20,33 @@ const SORT_OPTIONS = [
     { value: "price_desc", label: "Giá cao đến thấp" },
 ] as const satisfies readonly { value: ProductSearchSort; label: string }[];
 
-function searchPageUrl(query: string, page: number, sort: ProductSearchSort) {
-    const params = new URLSearchParams({
-        q: query,
-        page: String(page),
-        sort,
-    });
+function searchPageUrl(current: URLSearchParams, page: number) {
+    const next = new URLSearchParams(current);
+    next.set("page", String(page));
 
-    return `/search?${params.toString()}`;
+    return `/search?${next.toString()}`;
 }
 
 function SearchResults({ query, page, sort }: { query: string; page: number; sort: ProductSearchSort }) {
     const [result, setResult] = useState<SearchResult | null>(null);
     const [retry, setRetry] = useState(0);
+    const [params] = useSearchParams();
+    const categoryId = params.get("categoryId") ?? undefined;
+    const minPrice = params.get("minPrice") ?? undefined;
+    const maxPrice = params.get("maxPrice") ?? undefined;
 
     useEffect(() => {
         const controller = new AbortController();
 
         async function load() {
             try {
-                const data = await searchProducts(query, page, sort, controller.signal);
+                const data = await searchProducts(
+                    query,
+                    page,
+                    sort,
+                    { categoryId, minPrice, maxPrice },
+                    controller.signal,
+                );
                 if (!controller.signal.aborted) setResult({ data });
             } catch (err: unknown) {
                 if (!controller.signal.aborted) {
@@ -55,7 +63,7 @@ function SearchResults({ query, page, sort }: { query: string; page: number; sor
         void load();
 
         return () => controller.abort();
-    }, [query, page, retry, sort]);
+    }, [query, page, sort, categoryId, minPrice, maxPrice, retry]);
 
     if (!result) {
         return <p role="status">Đang tìm sản phẩm…</p>;
@@ -98,7 +106,7 @@ function SearchResults({ query, page, sort }: { query: string; page: number; sor
             {(page > 1 || pagination.hasNextPage) && (
                 <nav aria-label="Phân trang kết quả tìm kiếm">
                     {page > 1 && (
-                        <Link to={searchPageUrl(query, page - 1, sort)}>
+                        <Link to={searchPageUrl(params, page - 1)}>
                             Trang trước
                         </Link>
                     )}
@@ -106,7 +114,7 @@ function SearchResults({ query, page, sort }: { query: string; page: number; sor
                     <span> Trang {page} </span>
 
                     {pagination.hasNextPage && (
-                        <Link to={searchPageUrl(query, page + 1, sort)}>
+                        <Link to={searchPageUrl(params, page + 1)}>
                             Trang sau
                         </Link>
                     )}
@@ -123,43 +131,58 @@ export default function SearchResultsPage() {
     const query = (params.get("q") ?? "").trim();
     const rawPage = params.get("page") ?? "1";
 
+
     const page = /^[1-9]\d{0,3}$/.test(rawPage) && Number(rawPage) <= 1000
         ? Number(rawPage)
         : 1;
 
     return (
         <section>
-            {query && (
-                <label className="search-results__sort">
-                    <select
-                        value={sort}
-                        onChange={(event) => {
-                            const value = event.currentTarget.value;
-
-                            setParams((current) => {
-                                const next = new URLSearchParams(current);
-                                next.set("sort", value);
-                                next.delete("page");
-                                return next;
-                            });
-                        }}
-                    >
-                        {SORT_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-            )}
             {query ? (
+                <div className="search-results__layout">
+                    <aside className="search-results__sidebar" aria-labelledby="search-filters-title">
+                        <h2 id="search-filters-title">Bộ lọc</h2>
+                        <ProductFilters includeCategory />
+                    </aside>
 
-                <SearchResults
-                    key={JSON.stringify([query, page, sort])}
-                    query={query}
-                    page={page}
-                    sort={sort}
-                />
+                    <div className="search-results__content">
+                        <label className="search-results__sort">
+                            <span>Sắp xếp theo</span>
+                            <select
+                                value={sort}
+                                onChange={(event) => {
+                                    const value = event.currentTarget.value;
+
+                                    setParams((current) => {
+                                        const next = new URLSearchParams(current);
+                                        next.set("sort", value);
+                                        next.delete("page");
+                                        return next;
+                                    });
+                                }}
+                            >
+                                {SORT_OPTIONS.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <SearchResults
+                            key={JSON.stringify([
+                                query,
+                                page,
+                                sort,
+                                params.get("categoryId"),
+                                params.get("minPrice"),
+                                params.get("maxPrice"),
+                            ])}
+                            query={query}
+                            page={page}
+                            sort={sort}
+                        />
+                    </div>
+                </div>
             ) : (
                 <p>Nhập từ khóa vào ô tìm kiếm để xem sản phẩm.</p>
             )}

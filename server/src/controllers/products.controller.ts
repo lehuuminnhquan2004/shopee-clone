@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { parseQuery } from "../lib/searchText.js";
 import { findSearchProducts, PRODUCT_SEARCH_SORTS } from "../services/product-search.service.js";
+import { parseProductId } from "../validators/product-id.validator.js";
 
 const SEARCH_PAGE_SIZE = 20;
 const MAX_SEARCH_PAGE = 1_000;
@@ -60,6 +61,15 @@ export async function getCategoryIdProducts(
         return
     }
     const category_id = BigInt(categoryId)
+    const priceRange = readProductPriceRange(req.query.minPrice, req.query.maxPrice);
+    if (priceRange === null) {
+        res.status(400).json({
+            code: "INVALID_SEARCH_PRICE_RANGE",
+            message: INVALID_PRICE_RANGE_MESSAGE,
+        });
+        return;
+    }
+
     try {
         const category = await prisma.category.findFirst({
             where: { id: category_id, },
@@ -78,6 +88,14 @@ export async function getCategoryIdProducts(
         const products = await prisma.product.findMany({
             where: {
                 status: 'active',
+                ...(priceRange.minPrice !== undefined || priceRange.maxPrice !== undefined
+                    ? {
+                        minPrice: {
+                            ...(priceRange.minPrice === undefined ? {} : { gte: priceRange.minPrice }),
+                            ...(priceRange.maxPrice === undefined ? {} : { lte: priceRange.maxPrice }),
+                        },
+                    }
+                    : {}),
                 OR: [
                     { categoryId: category_id },
                     { category: { parentId: category_id, isActive: true } },
@@ -243,6 +261,36 @@ export async function getProductById(
 
 }
 
+const MAX_FILTER_PRICE = 100_000_000n;
+const INVALID_PRICE_RANGE_MESSAGE =
+    "Giá phải là số nguyên từ 0 đến 100.000.000₫ và giá từ không được lớn hơn giá đến.";
+
+function parseFilterPrice(value: unknown): bigint | null | undefined {
+    if (value === undefined) return undefined;
+
+    if (typeof value !== "string" || !/^(0|[1-9]\d{0,8})$/.test(value)) {
+        return null;
+    }
+
+    const price = BigInt(value);
+    return price <= MAX_FILTER_PRICE ? price : null;
+}
+
+function readProductPriceRange(rawMin: unknown, rawMax: unknown) {
+    const minPrice = parseFilterPrice(rawMin);
+    const maxPrice = parseFilterPrice(rawMax);
+
+    if (
+        minPrice === null ||
+        maxPrice === null ||
+        (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice)
+    ) {
+        return null;
+    }
+
+    return { minPrice, maxPrice };
+}
+
 export async function searchProducts(
     req: Request,
     res: Response,
@@ -289,6 +337,28 @@ export async function searchProducts(
         return;
     }
 
+    const rawCategoryId = req.query.categoryId;
+    const categoryId = rawCategoryId === undefined
+        ? undefined
+        : parseProductId(rawCategoryId);
+
+    if (categoryId === null) {
+        res.status(400).json({
+            code: "INVALID_SEARCH_CATEGORY",
+            message: "ID danh mục không hợp lệ.",
+        });
+        return;
+    }
+
+    const priceRange = readProductPriceRange(req.query.minPrice, req.query.maxPrice);
+    if (priceRange === null) {
+        res.status(400).json({
+            code: "INVALID_SEARCH_PRICE_RANGE",
+            message: INVALID_PRICE_RANGE_MESSAGE,
+        });
+        return;
+    }
+
     if (terms.length === 0) {
         res.json({ products: [], matchType: "exact", pagination });
         return;
@@ -299,13 +369,15 @@ export async function searchProducts(
             normalized,
             terms,
             sort,
+            categoryId,
+            ...priceRange,
             limit: SEARCH_PAGE_SIZE + 1,
             offset: (page - 1) * SEARCH_PAGE_SIZE,
         });
 
         res.json({
             products: rows.data.slice(0, SEARCH_PAGE_SIZE),
-            matchType:rows.matchType,
+            matchType: rows.matchType,
             pagination: {
                 ...pagination,
                 hasNextPage: page < MAX_SEARCH_PAGE && rows.data.length > SEARCH_PAGE_SIZE,

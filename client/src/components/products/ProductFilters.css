@@ -1,0 +1,86 @@
+.product-filters {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.product-filters label {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    color: #444;
+    font-size: 14px;
+}
+
+.product-filters input,
+.product-filters select {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+    color: #222;
+    font: inherit;
+}
+
+.product-filters__price {
+    min-width: 0;
+    margin: 0;
+    padding: 8px 0 0;
+    border: 0;
+}
+
+.product-filters__price legend {
+    width: 100%;
+    padding: 12px 0 0;
+    border-top: 1px solid #e5e7eb;
+    font-weight: 600;
+}
+
+.product-filters__price-inputs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.product-filters .product-filters__apply,
+.product-filters .product-filters__reset {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+    color: #174a79;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+}
+
+.product-filters .product-filters__apply {
+    border-color: #0b5ed7;
+    background: #0b5ed7;
+    color: #fff;
+    font-weight: 600;
+}
+
+.product-filters .product-filters__apply:hover {
+    background: #084daa;
+}
+
+.product-filters .product-filters__reset:hover {
+    background: #eff6ff;
+}
+
+.product-filters :focus-visible {
+    outline: 2px solid #0b5ed7;
+    outline-offset: 2px;
+}
+
+.product-filters__error {
+    margin: 8px 0 0;
+    color: #a12b27;
+    font-size: 13px;
+}

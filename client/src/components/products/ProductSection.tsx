@@ -15,12 +15,16 @@ type ProductSectionProps = {
   searchTerm?: string;
   categoryId?: string;
   sort?: ProductSort;
+  minPrice?: string;
+  maxPrice?: string;
 };
 
 export default function ProductSection({
   searchTerm = '',
   categoryId,
   sort = "newest",
+  minPrice,
+  maxPrice,
 }: ProductSectionProps) {
   const [products, setProducts] = useState<ProductCardData[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -46,7 +50,7 @@ export default function ProductSection({
   }
 
   useEffect(() => {
-    let ignore = false
+    const controller = new AbortController()
 
     async function fetchProducts() {
       setLoading(true)
@@ -54,28 +58,26 @@ export default function ProductSection({
 
       try {
         const data = categoryId
-          ? await getCategoryProducts(categoryId)
+          ? await getCategoryProducts(categoryId, { minPrice, maxPrice }, controller.signal)
           : await getProducts()
-        if (!ignore) {
+        if (!controller.signal.aborted) {
           setProducts(data)
         }
       } catch (err) {
-        if (!ignore) {
+        if (!controller.signal.aborted) {
           console.error(err)
           setError(getApiErrorMessage(err, 'Không lấy được sản phẩm'))
         }
       } finally {
-        if (!ignore) {
+        if (!controller.signal.aborted) {
           setLoading(false)
         }
       }
     }
 
     fetchProducts()
-    return () => {
-      ignore = true
-    }
-  }, [categoryId, retryCount])
+    return () => controller.abort()
+  }, [categoryId, minPrice, maxPrice, retryCount])
 
   return (
     <section className="product-section">

@@ -4,6 +4,7 @@ import type { CategoryChild } from '../types/category';
 import { getCategoryById, getCategoryChildren } from '../api/categoriesApi';
 import { getApiErrorMessage } from '../lib/api';
 import ProductSection, { type ProductSort } from '../components/products/ProductSection';
+import ProductFilters from "../components/products/ProductFilters";
 
 
 export default function CategoryPage() {
@@ -12,6 +13,8 @@ export default function CategoryPage() {
 
     const requestedChildId = searchParams.get("child");
     const requestedSort = searchParams.get("sort");
+    const minPrice = searchParams.get("minPrice") ?? undefined;
+    const maxPrice = searchParams.get("maxPrice") ?? undefined;
 
 
     const [loading, setLoading] = useState(true);
@@ -112,6 +115,7 @@ export default function CategoryPage() {
                         </ul>
                     </nav>
                 )}
+                {!loading && !error && currentParent && <ProductFilters />}
             </aside>
 
             <section className="category-page__content">
@@ -160,9 +164,11 @@ export default function CategoryPage() {
                         </div>
 
                         <ProductSection
-                            key={selectedCategoryId}
+                            key={JSON.stringify([selectedCategoryId, minPrice, maxPrice])}
                             categoryId={selectedCategoryId}
                             sort={sort}
+                            minPrice={minPrice}
+                            maxPrice={maxPrice}
                         />
                     </>
                 )}
