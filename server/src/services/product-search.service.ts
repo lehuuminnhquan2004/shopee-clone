@@ -35,6 +35,7 @@ type SearchInput = {
     categoryId?: bigint;
     minPrice?: bigint;
     maxPrice?: bigint;
+    minRating?: number
 };
 
 function buildOrderBy(sort: ProductSearchSort, normalized: string) {
@@ -111,12 +112,20 @@ function buildSearchScope(input: SearchInput): Prisma.Sql {
     const maxPriceFilter = input.maxPrice === undefined
         ? Prisma.empty
         : Prisma.sql`AND p."min_price" <= ${input.maxPrice}`;
+        
+    const minRatingFilter = input.minRating === undefined
+    ? Prisma.empty
+    : Prisma.sql`
+        AND p."rating_count" > 0
+        AND p."rating_avg" >= ${input.minRating}
+    `;
 
     return Prisma.sql`
         ${searchableProducts}
         ${categoryFilter}
         ${minPriceFilter}
         ${maxPriceFilter}
+        ${minRatingFilter}
     `;
 }
 
@@ -163,7 +172,7 @@ export async function findSearchProducts(
     const exactFilter = Prisma.join(exactTerms, " AND ");
 
     return prisma.$transaction(async (tx) => {
-        const exactRows = await fetchSearchPage(tx, input, scope, exactFilter);
+        const exactRows = await fetchSearchPage(tx, input, scope, exactFilter); 
         if (exactRows.length > 0) return { data: exactRows, matchType: "exact" };
 
         if (input.offset > 0) {

@@ -17,6 +17,7 @@ type ProductSectionProps = {
   sort?: ProductSort;
   minPrice?: string;
   maxPrice?: string;
+  minRating?: string;
 };
 
 export default function ProductSection({
@@ -25,6 +26,7 @@ export default function ProductSection({
   sort = "newest",
   minPrice,
   maxPrice,
+  minRating,
 }: ProductSectionProps) {
   const [products, setProducts] = useState<ProductCardData[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -58,7 +60,7 @@ export default function ProductSection({
 
       try {
         const data = categoryId
-          ? await getCategoryProducts(categoryId, { minPrice, maxPrice }, controller.signal)
+          ? await getCategoryProducts(categoryId, { minPrice, maxPrice, minRating }, controller.signal)
           : await getProducts()
         if (!controller.signal.aborted) {
           setProducts(data)
@@ -77,7 +79,7 @@ export default function ProductSection({
 
     fetchProducts()
     return () => controller.abort()
-  }, [categoryId, minPrice, maxPrice, retryCount])
+  }, [categoryId, minPrice, maxPrice, minRating, retryCount])
 
   return (
     <section className="product-section">

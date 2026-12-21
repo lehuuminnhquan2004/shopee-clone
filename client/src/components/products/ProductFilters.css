@@ -84,3 +84,45 @@
     color: #a12b27;
     font-size: 13px;
 }
+.product-filters__ratings {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+    margin: 8px 0 0;
+    padding: 8px 0 0;
+    border: 0;
+}
+
+.product-filters__ratings legend {
+    width: 100%;
+    padding: 12px 0 0;
+    border-top: 1px solid #e5e7eb;
+    font-weight: 600;
+}
+
+.product-filters button.product-filters__rating {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #222;
+    text-align: left;
+    cursor: pointer;
+}
+
+.product-filters__stars {
+    color: #d98a00;
+    font-size: 18px;
+    letter-spacing: 2px;
+    white-space: nowrap;
+}
+
+.product-filters button.product-filters__rating:hover,
+.product-filters button.product-filters__rating[aria-pressed="true"] {
+    background: #fff1d6;
+}

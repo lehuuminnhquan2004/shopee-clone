@@ -34,6 +34,7 @@ function SearchResults({ query, page, sort }: { query: string; page: number; sor
     const categoryId = params.get("categoryId") ?? undefined;
     const minPrice = params.get("minPrice") ?? undefined;
     const maxPrice = params.get("maxPrice") ?? undefined;
+    const minRating = params.get("minRating") ?? undefined;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -44,7 +45,7 @@ function SearchResults({ query, page, sort }: { query: string; page: number; sor
                     query,
                     page,
                     sort,
-                    { categoryId, minPrice, maxPrice },
+                    { categoryId, minPrice, maxPrice, minRating },
                     controller.signal,
                 );
                 if (!controller.signal.aborted) setResult({ data });
@@ -63,7 +64,7 @@ function SearchResults({ query, page, sort }: { query: string; page: number; sor
         void load();
 
         return () => controller.abort();
-    }, [query, page, sort, categoryId, minPrice, maxPrice, retry]);
+    }, [query, page, sort, categoryId, minPrice, maxPrice, minRating, retry]);
 
     if (!result) {
         return <p role="status">Đang tìm sản phẩm…</p>;
@@ -176,6 +177,7 @@ export default function SearchResultsPage() {
                                 params.get("categoryId"),
                                 params.get("minPrice"),
                                 params.get("maxPrice"),
+                                params.get("minRating"),
                             ])}
                             query={query}
                             page={page}

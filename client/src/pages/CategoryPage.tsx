@@ -15,6 +15,7 @@ export default function CategoryPage() {
     const requestedSort = searchParams.get("sort");
     const minPrice = searchParams.get("minPrice") ?? undefined;
     const maxPrice = searchParams.get("maxPrice") ?? undefined;
+    const minRating = searchParams.get("minRating") ?? undefined;
 
 
     const [loading, setLoading] = useState(true);
@@ -164,11 +165,12 @@ export default function CategoryPage() {
                         </div>
 
                         <ProductSection
-                            key={JSON.stringify([selectedCategoryId, minPrice, maxPrice])}
+                            key={JSON.stringify([selectedCategoryId, minPrice, maxPrice,minRating])}
                             categoryId={selectedCategoryId}
                             sort={sort}
                             minPrice={minPrice}
                             maxPrice={maxPrice}
+                            minRating={minRating}
                         />
                     </>
                 )}

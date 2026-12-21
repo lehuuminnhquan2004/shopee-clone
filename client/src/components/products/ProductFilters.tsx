@@ -15,6 +15,7 @@ export default function ProductFilters({ includeCategory = false }: { includeCat
     const categoryId = includeCategory ? params.get("categoryId") ?? "" : "";
     const minPrice = params.get("minPrice") ?? "";
     const maxPrice = params.get("maxPrice") ?? "";
+    const minRating = params.get("minRating");
 
     useEffect(() => {
         if (!includeCategory) return;
@@ -33,6 +34,23 @@ export default function ProductFilters({ includeCategory = false }: { includeCat
 
         return () => controller.abort();
     }, [includeCategory]);
+
+    function toggleRating(rating: number) {
+        const value = String(rating);
+
+        setParams((current) => {
+            const next = new URLSearchParams(current);
+
+            if (next.get("minRating") === value) {
+                next.delete("minRating");
+            } else {
+                next.set("minRating", value);
+            }
+
+            next.delete("page");
+            return next;
+        });
+    }
 
     function handleApply(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -78,7 +96,10 @@ export default function ProductFilters({ includeCategory = false }: { includeCat
         setPriceError(null);
         setParams((current) => {
             const next = new URLSearchParams(current);
-            if (includeCategory) next.delete("categoryId");
+            if (includeCategory) {
+                next.delete("categoryId");
+            }
+            next.delete("minRating");
             next.delete("minPrice");
             next.delete("maxPrice");
             next.delete("page");
@@ -150,8 +171,29 @@ export default function ProductFilters({ includeCategory = false }: { includeCat
                         clearFilters();
                     }}
                 >
-                    {includeCategory ? "Xóa bộ lọc" : "Xóa khoảng giá"}
+                    Xóa bộ lọc
                 </button>
+
+                <fieldset className="product-filters__ratings">
+                    <legend>Đánh giá</legend>
+
+                    {[5, 4, 3, 2, 1].map((rating) => (
+                        <button
+                            key={rating}
+                            type="button"
+                            className="product-filters__rating"
+                            aria-pressed={minRating === String(rating)}
+                            aria-label={rating === 5 ? "5 sao" : `Từ ${rating} sao trở lên`}
+                            onClick={() => toggleRating(rating)}
+                        >
+                            <span className="product-filters__stars" aria-hidden="true">
+                                {"★".repeat(rating)}{"☆".repeat(5 - rating)}
+                            </span>
+                            {rating < 5 && <span>trở lên</span>}
+                        </button>
+                    ))}
+                </fieldset>
+
             </form>
 
             {includeCategory && categoryStatus === "loading" && <p role="status">Đang tải danh mục…</p>}

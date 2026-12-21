@@ -61,11 +61,22 @@ export async function getCategoryIdProducts(
         return
     }
     const category_id = BigInt(categoryId)
+
     const priceRange = readProductPriceRange(req.query.minPrice, req.query.maxPrice);
     if (priceRange === null) {
         res.status(400).json({
             code: "INVALID_SEARCH_PRICE_RANGE",
             message: INVALID_PRICE_RANGE_MESSAGE,
+        });
+        return;
+    }
+
+    const minRating = parseMinRating(req.query.minRating);
+
+    if (minRating === null) {
+        res.status(400).json({
+            code: "INVALID_MIN_RATING",
+            message: "Mức đánh giá phải là số nguyên từ 1 đến 5.",
         });
         return;
     }
@@ -96,6 +107,12 @@ export async function getCategoryIdProducts(
                         },
                     }
                     : {}),
+                ...(minRating === undefined
+                    ? {}
+                    : {
+                        ratingAvg: { gte: minRating },
+                        ratingCount: { gt: 0 },
+                    }),
                 OR: [
                     { categoryId: category_id },
                     { category: { parentId: category_id, isActive: true } },
@@ -265,6 +282,7 @@ const MAX_FILTER_PRICE = 100_000_000n;
 const INVALID_PRICE_RANGE_MESSAGE =
     "Giá phải là số nguyên từ 0 đến 100.000.000₫ và giá từ không được lớn hơn giá đến.";
 
+//Kiem tra giá đầu vào
 function parseFilterPrice(value: unknown): bigint | null | undefined {
     if (value === undefined) return undefined;
 
@@ -274,6 +292,13 @@ function parseFilterPrice(value: unknown): bigint | null | undefined {
 
     const price = BigInt(value);
     return price <= MAX_FILTER_PRICE ? price : null;
+}
+//Kiểm tra Rating đầu vào
+function parseMinRating(value: unknown): number | null | undefined {
+    if (value === undefined) return undefined;
+    if (typeof value !== "string" || !/^[1-5]$/.test(value)) return null;
+
+    return Number(value);
 }
 
 function readProductPriceRange(rawMin: unknown, rawMax: unknown) {
@@ -359,6 +384,16 @@ export async function searchProducts(
         return;
     }
 
+    const minRating = parseMinRating(req.query.minRating);
+
+    if (minRating === null) {
+        res.status(400).json({
+            code: "INVALID_MIN_RATING",
+            message: "Mức đánh giá phải là số nguyên từ 1 đến 5.",
+        });
+        return;
+    }
+
     if (terms.length === 0) {
         res.json({ products: [], matchType: "exact", pagination });
         return;
@@ -371,6 +406,7 @@ export async function searchProducts(
             sort,
             categoryId,
             ...priceRange,
+            minRating,
             limit: SEARCH_PAGE_SIZE + 1,
             offset: (page - 1) * SEARCH_PAGE_SIZE,
         });

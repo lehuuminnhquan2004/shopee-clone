@@ -9,6 +9,7 @@ export async function getProducts(): Promise<ProductCardData[]> {
 export type ProductPriceRange = {
   minPrice?: string;
   maxPrice?: string;
+  minRating?: string;
 };
 
 export async function getCategoryProducts(
