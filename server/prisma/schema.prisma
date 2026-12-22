@@ -198,6 +198,7 @@ model Product {
   tiers      ProductTier[]
   models     ProductModel[]
   orderItems OrderItem[]
+  reviews ProductReview[]
 
   @@index([shopId, status], map: "idx_products_shop")
   @@index([categoryId, status], map: "idx_products_category")
@@ -498,6 +499,7 @@ model OrderItem {
   order   Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
   product Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
   model   ProductModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  review ProductReview?
 
   @@index([orderId], map: "idx_oi_order")
   @@index([productId], map: "idx_oi_product")
@@ -589,4 +591,20 @@ model OrderSettlement {
 
   @@index([shopId, settledAt, id], map: "idx_settlements_shop")
   @@map("order_settlements")
+}
+
+model ProductReview {
+  id          BigInt   @id @default(autoincrement())
+  orderItemId BigInt   @unique @map("order_item_id")
+  productId   BigInt?  @map("product_id")
+  rating      Int      @db.SmallInt
+  comment     String?  @db.VarChar(1000)
+  imageKeys   String[] @default([]) @map("image_keys")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  product   Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([productId, createdAt, id], map: "idx_product_reviews_product")
+  @@map("product_reviews")
 }
