@@ -3,7 +3,7 @@
   color: #fff;
   margin-top: 0;
   padding-top: 0;
-  padding-bottom: 20px;
+  padding-bottom: 10px;
 }
 
 .header-content {
@@ -37,7 +37,7 @@
   flex: 1;
   width: 100%;
   min-width: 0;
-  padding: 12px;
+  padding: 10px;
   border: 1px solid rgb(0, 0, 0) fff;
   background-color: white;
   color: black;
@@ -46,11 +46,10 @@
 
 .header-search button {
   flex-shrink: 0;
-
   padding: 8px 14px;
   border: 1px solid #fff;
   border-radius: 6px;
-  background: #008cff;
+  background: #0073ff;
   color: #ffffff;
   cursor: pointer;
 }

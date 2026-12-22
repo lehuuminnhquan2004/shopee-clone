@@ -180,8 +180,10 @@ export default function ProductDetailPage() {
                         <div className="product-detail-info">
                             <h1>{product.name}</h1>
                             <p>
-                                {product.ratingAvg} ★ · {product.ratingCount} đánh giá ·
-                                Đã bán {product.soldCount}
+                                {product.ratingAvg} ★ | {product.ratingCount} đánh giá |
+                                Đã bán {product.soldCount < 1000
+                                    ? String(product.soldCount)
+                                    : `${Math.floor(product.soldCount / 1000)}k+`}
                             </p>
                             <p className="product-detail-price">
                                 {BigInt(selectedModel ? selectedModel.price : product.minPrice).toLocaleString('vi-VN')}₫

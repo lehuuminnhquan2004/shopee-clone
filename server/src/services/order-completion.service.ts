@@ -104,7 +104,7 @@ export async function completeOrder(input: CompleteOrderInput) {
             if (
                 input.source === "system" &&
                 now.getTime() - order.deliveredAt.getTime() <
-                    AUTO_COMPLETE_AFTER_MS
+                AUTO_COMPLETE_AFTER_MS
             ) {
                 throw new OrderCompletionError(
                     409,
@@ -158,6 +158,35 @@ export async function completeOrder(input: CompleteOrderInput) {
                     completedAt: now,
                 },
             });
+
+            //tính số sản phẩm mỗi loại hàng để thêm vào lượt bán
+            const soldByProduct = await tx.orderItem.groupBy({
+                by: ["productId"],
+                where: {
+                    orderId: order.id,
+                    productId: { not: null },
+                },
+                _sum: {
+                    quantity: true,
+                },
+                orderBy: {
+                    productId: "asc",
+                },
+            });
+
+            for (const item of soldByProduct) {
+                const productId = item.productId;
+                const quantity = item._sum.quantity;
+
+                if (productId === null || quantity === null) continue;
+
+                await tx.product.updateMany({
+                    where: { id: productId },
+                    data: {
+                        soldCount: { increment: quantity },
+                    },
+                });
+            }
 
             return {
                 orderId: order.id.toString(),

@@ -28,7 +28,7 @@ function HeaderSearchForm({ initialQuery }: { initialQuery: string }) {
             <input
                 className="search-input"
                 type="search"
-                placeholder="Tìm kiếm sản phẩm..."
+                placeholder="Tìm áo thun, điện thoại, loa bluetooth…"
                 aria-label="Tìm kiếm sản phẩm"
                 maxLength={300}
                 value={value}
