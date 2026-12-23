@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { confirmReceivedOrder, getBuyerOrders } from "../../../api/buyerOrderApi";
 import type {
     BuyerOrder,
@@ -11,6 +11,7 @@ import BuyerOrderCard from "../../purchase/BuyerOrderCard";
 import { Link, useNavigate } from "react-router";
 import { addCartItem } from "../../../api/cartApi";
 import ProductReviewDialog from "../../purchase/ProductReviewDialog";
+import CartToast from "../../CartToast";
 
 type LoadResult =
     | { page: number; filter: OrderFilter; data: BuyerOrdersResponse }
@@ -45,6 +46,11 @@ export default function PurchasePage() {
     const [buyingAgain, setBuyingAgain] = useState(false);
 
     const [reviewingItem, setReviewingItem] = useState<BuyerOrderItem | null>(null);
+    const [reviewToastId, setReviewToastId] = useState<number | null>(null);
+
+    const closeReviewToast = useCallback(() => {
+        setReviewToastId(null);
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -231,12 +237,23 @@ export default function PurchasePage() {
                     onClose={() => setReviewingItem(null)}
                     onSaved={() => {
                         setReviewingItem(null);
+                        setReviewToastId((id) => (id ?? 0) + 1);
                         setResult(null);
                         setReloadKey((key) => key + 1);
                     }}
                 />
             )}
-            
+
+            {reviewToastId !== null && (
+                <CartToast
+                    key={reviewToastId}
+                    kind="success"
+                    message="Đánh giá thành công"
+                    duration={2000}
+                    onClose={closeReviewToast}
+                />
+            )}
+
         </section>
     );
 }
