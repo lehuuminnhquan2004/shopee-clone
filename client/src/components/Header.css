@@ -1,8 +1,6 @@
 .site-header {
-  background: linear-gradient(180deg, #0b5ed7, #3b9cff);
+  background-color: #2579f2;            /* rgb(37 121 242), bỏ biến Tailwind không cần */
   color: #fff;
-  margin-top: 0;
-  padding-top: 0;
   padding-bottom: 10px;
 }
 
@@ -22,15 +20,19 @@
   font-size: 24px;
 }
 
-
 .header-search {
-  background-color: #fff;
   display: flex;
-  border-radius: 6px;
-  flex: 1;
   align-items: stretch;
-  gap: 8px;
+  flex: 1;
   min-width: 0;
+  gap: 0;                               /* bỏ 8px trắng */
+  background-color: #fff;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.header-search:focus-within {           /* thay cho outline bị cắt */
+  box-shadow: 0 0 0 2px #7fb3ff;
 }
 
 .header-search .search-input {
@@ -38,28 +40,29 @@
   width: 100%;
   min-width: 0;
   padding: 10px;
-  border: 1px solid rgb(0, 0, 0) fff;
-  background-color: white;
-  color: black;
-  border-radius: 6px;
+  border: 0;
+  outline: none;
+  background-color: #fff;
+  color: #000;
 }
 
 .header-search button {
   flex-shrink: 0;
   padding: 8px 14px;
-  border: 1px solid #fff;
-  border-radius: 6px;
-  background: #0073ff;
-  color: #ffffff;
+  border: 0;                            /* bỏ hẳn viền mặc định */
+  border-radius: 0;
+  background: #0539e4;
+  color: #fff;
   cursor: pointer;
 }
 
 .header-search button:disabled {
-  opacity: 0.65;
+  opacity: 1;                           /* không để nền trắng xuyên qua */
+  background: #7f9cf0;                  /* màu nhạt riêng cho trạng thái disabled */
   cursor: default;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 961px) {
   .header-content {
     flex-direction: row;
     align-items: center;
@@ -67,10 +70,6 @@
 
   .site-name {
     flex-shrink: 0;
-  }
-
-  .search-input {
-    flex: 1;
   }
 }
 
@@ -80,8 +79,13 @@
   }
 
   .header-content {
-    display: flex;
     flex-direction: row;
     align-items: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .site-header--account {
+    display: none;
   }
 }

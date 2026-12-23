@@ -1,6 +1,7 @@
-import { NavLink } from "react-router";
+import { Link, NavLink } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import './AccountSidebar.css'
+import { FiArrowLeft } from "react-icons/fi";
 
 type MenuItem = {
     label: string,
@@ -26,9 +27,16 @@ export function AccountSidebar() {
     return (
         <aside className="account-sidebar">
             <div className="account-sidebar__user">
+                <Link
+                    to="/"
+                    className="account-sidebar__back"
+                    aria-label="Về trang chủ"
+                >
+                    <FiArrowLeft size={20} aria-hidden="true" />
+                </Link>
                 <img
                     className="account-sidebar__avatar"
-                    src={avatarUrl??"http://localhost:3000/uploads/avatars/avatar_default/avatar_default.png"}
+                    src={avatarUrl ?? "http://localhost:3000/uploads/avatars/avatar_default/avatar_default.png"}
                     alt=""
                 />
                 <div className="account-sidebar__info">

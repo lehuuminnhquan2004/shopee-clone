@@ -20,14 +20,21 @@ export async function createOrderItemReview(
     orderItemId: string,
     rating: number,
     comment: string,
+    images: File[] = [],
 ): Promise<void> {
+    const form = new FormData();
     const text = comment.trim();
+
+    form.append("rating", String(rating));
+
+    if (text) form.append("comment", text);
+
+    for (const image of images) {
+        form.append("images", image);
+    }
 
     await api.post(
         `/api/orders/items/${encodeURIComponent(orderItemId)}/review`,
-        {
-            rating,
-            ...(text ? { comment: text } : {}),
-        },
+        form,
     );
 }

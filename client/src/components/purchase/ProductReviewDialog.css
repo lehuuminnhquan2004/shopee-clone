@@ -62,6 +62,114 @@
     resize: vertical;
 }
 
+.product-review-dialog__upload {
+    position: relative;
+    display: block;
+    margin-top: 14px;
+}
+
+.product-review-dialog__file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.product-review-dialog__upload-content {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px dashed #a0b4d1;
+    border-radius: 6px;
+    background: #f7faff;
+    color: #2452a8;
+    cursor: pointer;
+}
+
+.product-review-dialog__upload-content > svg {
+    flex-shrink: 0;
+}
+
+.product-review-dialog__upload-content small {
+    display: block;
+    color: #4b5563;
+}
+
+.product-review-dialog__file-input:enabled + .product-review-dialog__upload-content:hover {
+    background: #edf4ff;
+}
+
+.product-review-dialog__file-input:disabled + .product-review-dialog__upload-content {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.product-review-dialog__previews {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 88px));
+    gap: 8px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.product-review-dialog__preview {
+    position: relative;
+    min-width: 0;
+    aspect-ratio: 1;
+}
+
+.product-review-dialog__preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #f3f4f6;
+    object-fit: cover;
+}
+
+.product-review-dialog__remove-image {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: grid;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(17 24 39 / 85%);
+    color: #fff;
+    cursor: pointer;
+}
+
+.product-review-dialog__remove-image:hover:not(:disabled) {
+    background: #111827;
+}
+
+.product-review-dialog__remove-image:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.product-review-dialog__file-input:focus-visible + .product-review-dialog__upload-content,
+.product-review-dialog__remove-image:focus-visible {
+    outline: 2px solid #0b5ed7;
+    outline-offset: 2px;
+}
+
+.product-review-dialog__upload-error {
+    margin-top: 8px;
+    color: #a12b27;
+}
+
+.product-review-dialog__upload-error p {
+    margin: 0 0 6px;
+}
+
 .product-review-dialog__actions {
     display: flex;
     flex-wrap: wrap;

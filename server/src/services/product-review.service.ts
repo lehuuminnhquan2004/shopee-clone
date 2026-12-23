@@ -1,11 +1,13 @@
+import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { authRouter } from "../routes/auth.route.js";
 
-type CreateReviewInput={
+type CreateReviewInput = {
     buyerId: bigint;
     orderItemId: bigint;
     rating: number;
-    comment?: string|null;
+    comment?: string | null;
+    imageKeys?: string[],
 }
 
 export class ReviewError extends Error {
@@ -19,44 +21,54 @@ export class ReviewError extends Error {
     }
 }
 
+export async function getReviewableOrderItem(
+    db: Pick<Prisma.TransactionClient, "orderItem">,
+    buyerId: bigint,
+    orderItemId: bigint,
+) {
+    const item = await db.orderItem.findFirst({
+        where: {
+            id: orderItemId,
+            order: { userId: buyerId }
+        }, select: {
+            id: true,
+            productId: true,
+            order: { select: { status: true } }
+        }
+    })
+
+    if (!item) {
+        throw new ReviewError(
+            404,
+            "ORDER_ITEM_NOT_FOUND",
+            "Không tìm thấy sản phẩm trong đơn"
+        )
+    }
+    if (item.order.status !== "completed") {
+        throw new ReviewError(
+            409,
+            "ORDER_NOT_COMPLETED",
+            "Bạn chỉ có thể đánh giá sau khi đơn hoàn thành.",
+        );
+    }
+
+    const productId = item.productId
+    if (productId === null) {
+        throw new ReviewError(
+            409,
+            "PRODUCT_UNAVAILABLE",
+            "Sản phẩm không còn tồn tại.",
+        );
+    }
+    return { id: item.id, productId };
+}
+
 export async function createProductReview(input: CreateReviewInput) {
     const { buyerId, orderItemId, rating, comment } = input
 
     return prisma.$transaction(async (tx) => {
-        const item = await tx.orderItem.findFirst({
-            where: {
-                id: orderItemId,
-                order: { userId: buyerId }
-            }, select: {
-                id: true,
-                productId: true,
-                order: { select: { status: true } }
-            }
-        })
-
-        if (!item) {
-            throw new ReviewError(
-                404,
-                "ORDER_ITEM_NOT_FOUND",
-                "Không tìm thấy sản phẩm trong đơn"
-            )
-        }
-        if (item.order.status !== "completed") {
-            throw new ReviewError(
-                409,
-                "ORDER_NOT_COMPLETED",
-                "Bạn chỉ có thể đánh giá sau khi đơn hoàn thành.",
-            );
-        }
-
-        const productId = item.productId
-        if (productId === null) {
-            throw new ReviewError(
-                409,
-                "PRODUCT_UNAVAILABLE",
-                "Sản phẩm không còn tồn tại.",
-            );
-        }
+        const item = await getReviewableOrderItem(tx, buyerId, orderItemId);
+        const productId = item.productId;
 
         const lockedProducts = await tx.$queryRaw<{ id: bigint }[]>`
             SELECT "id"
@@ -79,6 +91,7 @@ export async function createProductReview(input: CreateReviewInput) {
                 productId,
                 rating,
                 comment,
+                imageKeys: input.imageKeys ?? [],
             }
         })
 

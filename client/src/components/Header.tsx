@@ -49,6 +49,7 @@ export default function Header() {
     const userId = session?.user.id;
 
     const { pathname, search } = useLocation();
+    const isAccountPage = pathname === "/account" || pathname.startsWith("/account/");
     const initialQuery = pathname === "/search"
         ? new URLSearchParams(search).get("q") ?? ""
         : "";
@@ -114,7 +115,7 @@ export default function Header() {
         };
     }, [userId]);
     return (
-        <header className="site-header">
+        <header className={`site-header${isAccountPage ? " site-header--account" : ""}`}>
             <UserMenu />
             <div className="container header-content">
                 <h1 className="site-name"><Link to='/'>MiQ</Link></h1>
