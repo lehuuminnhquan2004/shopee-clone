@@ -25,6 +25,8 @@ export type BuyerOrder = {
         quantity: number;
         unitPrice: string;
         modelId: string | null;
+        isReviewed: boolean;
+        canReview: boolean;
     }[];
 };
 
@@ -36,3 +38,5 @@ export type BuyerOrdersResponse = {
         hasNextPage: boolean;
     };
 };
+
+export type BuyerOrderItem = BuyerOrder["items"][number];

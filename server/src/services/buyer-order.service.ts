@@ -43,6 +43,8 @@ export async function listBuyerOrders({
                     quantity: true,
                     unitPrice: true,
                     modelId: true,
+                    isReviewed: true,
+                    productId: true,
                 },
             },
         },
@@ -66,8 +68,12 @@ export async function listBuyerOrders({
                 quantity: item.quantity,
                 unitPrice: item.unitPrice.toString(),
                 modelId: item.modelId?.toString() ?? null,
+                isReviewed: item.isReviewed,
+                canReview: order.status === "completed" &&
+                    !item.isReviewed &&
+                    item.productId !== null,
             })),
-            
+
         })),
         pagination: {
             page,

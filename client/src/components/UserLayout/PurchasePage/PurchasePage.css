@@ -110,7 +110,7 @@
 }
 
 .purchase-order__unit-price {
-    color: #a83823;
+    color: #000000;
     white-space: nowrap;
 }
 
@@ -131,7 +131,7 @@
 }
 
 .purchase-order__total strong {
-    color: #b73924;
+    color: #1e8ce1;
     font-size: 18px;
 }
 
@@ -158,8 +158,8 @@
 
 .purchase-page__pagination button:hover:not(:disabled),
 .purchase-page__pagination button:focus-visible {
-    border-color: #ee4d2d;
-    color: #a83823;
+    border-color: #2d70ee;
+    color: #2361a8;
 }
 
 .purchase-page__pagination button:disabled {
@@ -189,14 +189,14 @@
 }
 
 .purchase-page__filters button:hover {
-    border-color: #ee4d2d;
-    color: #a83823;
+    border-color: #2d9eee;
+    color: #2375a8;
 }
 
 .purchase-page__filters button[aria-pressed="true"] {
-    border-color: #ee4d2d;
-    background: #fff2ed;
-    color: #a83823;
+    border-color: #2d8aee;
+    background: #edf9ff;
+    color: #236aa8;
     font-weight: 600;
 }
 

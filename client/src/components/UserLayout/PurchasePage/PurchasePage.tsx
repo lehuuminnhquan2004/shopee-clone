@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { confirmReceivedOrder, getBuyerOrders } from "../../../api/buyerOrderApi";
 import type {
     BuyerOrder,
+    BuyerOrderItem,
     BuyerOrdersResponse,
     BuyerOrderStatus,
 } from "../../../types/buyerOrder";
@@ -9,6 +10,7 @@ import "./PurchasePage.css";
 import BuyerOrderCard from "../../purchase/BuyerOrderCard";
 import { Link, useNavigate } from "react-router";
 import { addCartItem } from "../../../api/cartApi";
+import ProductReviewDialog from "../../purchase/ProductReviewDialog";
 
 type LoadResult =
     | { page: number; filter: OrderFilter; data: BuyerOrdersResponse }
@@ -41,6 +43,8 @@ export default function PurchasePage() {
 
     const navigate = useNavigate();
     const [buyingAgain, setBuyingAgain] = useState(false);
+
+    const [reviewingItem, setReviewingItem] = useState<BuyerOrderItem | null>(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -196,6 +200,7 @@ export default function PurchasePage() {
                             confirming={busyOrderId === order.id}
                             onConfirmReceived={handleConfirmReceived}
                             onBuyAgain={handleBuyAgain}
+                            onReviewItem={setReviewingItem}
                         />
                     ))}
 
@@ -218,6 +223,20 @@ export default function PurchasePage() {
                     </nav>
                 </>
             )}
+
+            {reviewingItem && (
+                <ProductReviewDialog
+                    key={reviewingItem.id}
+                    item={reviewingItem}
+                    onClose={() => setReviewingItem(null)}
+                    onSaved={() => {
+                        setReviewingItem(null);
+                        setResult(null);
+                        setReloadKey((key) => key + 1);
+                    }}
+                />
+            )}
+            
         </section>
     );
 }

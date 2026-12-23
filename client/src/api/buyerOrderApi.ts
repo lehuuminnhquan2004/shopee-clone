@@ -15,3 +15,19 @@ export async function confirmReceivedOrder(orderId: string): Promise<void> {
         `/api/orders/${encodeURIComponent(orderId)}/confirm-received`,
     );
 }
+
+export async function createOrderItemReview(
+    orderItemId: string,
+    rating: number,
+    comment: string,
+): Promise<void> {
+    const text = comment.trim();
+
+    await api.post(
+        `/api/orders/items/${encodeURIComponent(orderItemId)}/review`,
+        {
+            rating,
+            ...(text ? { comment: text } : {}),
+        },
+    );
+}

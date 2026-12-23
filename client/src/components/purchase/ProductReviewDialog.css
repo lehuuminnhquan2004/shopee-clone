@@ -1,0 +1,75 @@
+.product-review-dialog {
+    width: min(440px, calc(100% - 32px));
+    max-height: calc(100vh - 32px);
+    margin: auto;
+    padding: 20px;
+    overflow: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.product-review-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.product-review-dialog fieldset {
+    margin: 12px 0;
+    padding: 0;
+    border: 0;
+}
+
+.product-review-dialog__stars {
+    display: flex;
+    gap: 4px;
+}
+
+.product-review-dialog__stars label {
+    position: relative;
+    cursor: pointer;
+}
+
+.product-review-dialog__stars input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.product-review-dialog__stars span {
+    display: grid;
+    min-width: 40px;
+    min-height: 44px;
+    place-items: center;
+    color: #b66b00;
+    font-size: 30px;
+}
+
+.product-review-dialog__stars input:focus-visible + span {
+    outline: 2px solid #0b5ed7;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.product-review-dialog__comment {
+    display: grid;
+    gap: 6px;
+}
+
+.product-review-dialog__comment textarea {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+}
+
+.product-review-dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.product-review-dialog__actions > .purchase-order__action {
+    width: auto;
+}

@@ -49,7 +49,7 @@
 }
 
 .account-sidebar__edit:hover {
-  color: #ee4d2d;
+  color: #2d87ee;
 }
 
 /* ===== Menu ===== */
@@ -91,18 +91,18 @@
 }
 
 .account-sidebar__link:hover {
-  color: #ee4d2d;
+  color: #2d7dee;
 }
 
 .account-sidebar__link--active {
-  color: #ee4d2d;
+  color: #2d91ee;
   font-weight: 600;
 }
 
 /* Viền focus khi điều hướng bằng bàn phím */
 .account-sidebar__link:focus-visible,
 .account-sidebar__edit:focus-visible {
-  outline: 2px solid #ee4d2d;
+  outline: 2px solid #2da4ee;
   outline-offset: 2px;
   border-radius: 2px;
 }

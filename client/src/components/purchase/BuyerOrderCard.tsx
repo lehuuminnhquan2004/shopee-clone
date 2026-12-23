@@ -1,6 +1,6 @@
 import { formatVnd } from "../../lib/format";
 import { STATUS_LABELS } from "../../lib/orderStatus";
-import type { BuyerOrder } from "../../types/buyerOrder";
+import type { BuyerOrder, BuyerOrderItem } from "../../types/buyerOrder";
 import BuyerOrderActions from "./BuyerOrderActions";
 
 
@@ -10,9 +10,10 @@ type Props = {
     confirming: boolean;
     onConfirmReceived: (orderId: string) => void;
     onBuyAgain: (order: BuyerOrder) => void;
+    onReviewItem: (item: BuyerOrderItem) => void;
 };
 
-export default function BuyerOrderCard({ order, ...actionProps }: Props) {
+export default function BuyerOrderCard({ order, onReviewItem, ...actionProps }: Props) {
     return (
         <article className="purchase-order" key={order.id}>
             <header className="purchase-order__header">
@@ -44,10 +45,23 @@ export default function BuyerOrderCard({ order, ...actionProps }: Props) {
                             <strong>{item.productName}</strong>
                             {item.modelName && <p>Phân loại: {item.modelName}</p>}
                             <p>Số lượng: {item.quantity}</p>
+                            {order.status === "completed" && item.isReviewed && (
+                                <p>Đã đánh giá</p>
+                            )}
                         </div>
                         <strong className="purchase-order__unit-price">
                             {formatVnd(item.unitPrice)}
                         </strong>
+                        {item.canReview && (
+                            <button
+                                type="button"
+                                className="purchase-order__action purchase-order__review-action"
+                                disabled={actionProps.busy}
+                                onClick={() => onReviewItem(item)}
+                            >
+                                Đánh giá
+                            </button>
+                        )}
                     </li>
                 ))}
             </ul>

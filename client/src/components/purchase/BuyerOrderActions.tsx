@@ -31,7 +31,7 @@ export default function BuyerOrderActions({
             return (
                 <button
                     type="button"
-                    className="purchase-order__action"
+                    className="purchase-order__action purchase-order__action--buy-again"
                     disabled={busy}
                     onClick={() => onBuyAgain(order)}
                 >
