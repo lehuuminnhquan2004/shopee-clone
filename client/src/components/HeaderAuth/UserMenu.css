@@ -1,7 +1,46 @@
 .container-navbar {
     display: flex;
+    align-items: center;
+    gap: 12px;
     margin-bottom: 6px;
+}
 
+.header-quick-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 2px;
+    min-height: 32px;
+    font-size: 13px;
+}
+
+.header-seller-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.header-seller-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.header-seller-link:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.header-social {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid rgb(255 255 255 / 42%);
 }
 
 .header-account {

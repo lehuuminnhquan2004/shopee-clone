@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import '../Header.css'
 import { useState } from "react";
+import { FaFacebook, FaInstagram } from "react-icons/fa";
 import { logout } from "../../api/authApi";
 import { getApiErrorMessage } from "../../lib/api";
 import './UserMenu.css'
@@ -31,7 +32,17 @@ export function UserMenu() {
         }
     }
     return (
-        <nav className='container container-navbar'>
+        <nav className="container container-navbar" aria-label="Tiện ích">
+            <div className="header-quick-links">
+                <Link className="header-seller-link" to="/seller">
+                    Kênh Người Bán
+                </Link>
+                <span className="header-social">
+                    Kết nối
+                    <FaFacebook size={16} aria-hidden="true" />
+                    <FaInstagram size={16} aria-hidden="true" />
+                </span>
+            </div>
             <div className="header-account">
                 {session ? (
                     <div

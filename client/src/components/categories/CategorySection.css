@@ -1,34 +1,113 @@
 .category-section {
-  background: white;
-  border: 1px solid #eee;
+    padding: 18px 22px 12px;
+    border-radius: 16px;
+    background: #fff;
 }
 
 .category-section-title {
-  margin: 0;
-  padding: 20px 24px;
-  color: #555;
-  font-size: 18px;
-  font-weight: 400;
-  border-bottom: 1px solid #eee;
+    margin: 0 0 8px;
+    color: #22334d;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.category-section-title::after {
+    display: block;
+    width: 28px;
+    height: 3px;
+    margin-top: 6px;
+    border-radius: 2px;
+    background: #2579f2;
+    content: "";
 }
 
 .category-section-content {
-  min-height: 160px;
+    min-height: 160px;
 }
 
 .category-section-content > p,
-.category-section-content > div:not(.category-grid-wrapper) {
-  padding: 20px 24px;
+.category-section-content > div:not(.category-carousel) {
+    padding-block: 12px;
+}
+
+.category-carousel {
+    position: relative;
 }
 
 .category-grid-wrapper {
-  overflow-x: auto;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.category-grid-wrapper::-webkit-scrollbar {
+    display: none;
 }
 
 .category-grid {
-  display: grid;
-  grid-template-rows: repeat(2, auto);
-  grid-auto-flow: column;
-  grid-auto-columns: 120px;
-  width: max-content;
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: 116px;
+    width: max-content;
+    padding-block: 8px 12px;
+    gap: 12px;
+}
+
+.category-carousel__arrow {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    place-items: center;
+    border: 1px solid #e2eaf5;
+    border-radius: 50%;
+    background: #fff;
+    color: #245fc5;
+    box-shadow: 0 3px 12px rgb(38 54 77 / 15%);
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.category-carousel__arrow--previous {
+    left: -16px;
+}
+
+.category-carousel__arrow--next {
+    right: -16px;
+}
+
+.category-carousel__arrow:hover:not(:disabled) {
+    background: #edf4ff;
+}
+
+.category-carousel__arrow:focus-visible {
+    outline: 2px solid #245fc5;
+    outline-offset: 2px;
+}
+
+.category-carousel__arrow:disabled {
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (max-width: 768px) {
+    .category-section {
+        padding-inline: 12px;
+    }
+
+    .category-grid {
+        grid-template-rows: auto;
+        grid-auto-columns: 106px;
+        gap: 8px;
+    }
+
+    .category-carousel__arrow {
+        display: none;
+    }
 }
