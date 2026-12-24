@@ -4,6 +4,7 @@ import { requireAuth } from "../middlewares/requireAuth.js";
 import {
     validateConfirmReceivedOrderId,
 } from "../middlewares/validateConfirmReceivedOrderId.js";
+import { createBuyerReturnRequest } from "../controllers/order-return.controller.js";
 
 export const orderRouter = Router();
 orderRouter.use(requireAuth)
@@ -17,4 +18,9 @@ orderRouter.get("/", getBuyerOrders);
 orderRouter.patch("/:orderId/cancel",
     validateConfirmReceivedOrderId,
     cancelBuyerOrderHandler,
+);
+
+orderRouter.post("/:orderId/return-request",
+    validateConfirmReceivedOrderId,
+    createBuyerReturnRequest,
 );
