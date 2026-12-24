@@ -4,6 +4,7 @@ import {
     OrderCompletionError,
 } from "../services/order-completion.service.js";
 import { listBuyerOrders } from "../services/buyer-order.service.js";
+import { cancelBuyerOrder, OrderCancellationError } from "../services/order-cancellation.service.js";
 
 const BUYER_ORDER_FILTERS = [
     "pending_confirm",
@@ -107,6 +108,56 @@ export async function getBuyerOrders(
         res.status(500).json({
             code: "LIST_ORDERS_FAILED",
             message: "Không thể tải danh sách đơn hàng. Vui lòng thử lại.",
+        });
+    }
+}
+
+export async function cancelBuyerOrderHandler(
+    req: Request,
+    res: Response,
+): Promise<void> {
+    const buyer = req.authUser;
+
+    if (!buyer) {
+        res.status(401).json({
+            code: "UNAUTHORIZED",
+            message: "Vui lòng đăng nhập.",
+        });
+        return;
+    }
+
+    const rawReason: unknown = req.body?.reason;
+    const reason = typeof rawReason === "string" ? rawReason.trim() : "";
+
+    if (!reason || reason.length > 255) {
+        res.status(400).json({
+            code: "INVALID_CANCEL_REASON",
+            message: "Lý do hủy phải có từ 1 đến 255 ký tự.",
+        });
+        return;
+    }
+
+    try {
+        const result = await cancelBuyerOrder({
+            orderId: res.locals.orderId,
+            buyerId: buyer.id,
+            reason,
+        });
+
+        res.status(200).json(result);
+    } catch (error) {
+        if (error instanceof OrderCancellationError) {
+            res.status(error.status).json({
+                code: error.code,
+                message: error.message,
+            });
+            return;
+        }
+
+        console.error("Cancel buyer order failed:", error);
+        res.status(500).json({
+            code: "CANCEL_ORDER_FAILED",
+            message: "Không thể hủy đơn hàng. Vui lòng thử lại.",
         });
     }
 }
