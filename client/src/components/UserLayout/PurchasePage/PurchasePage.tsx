@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { confirmReceivedOrder, getBuyerOrders } from "../../../api/buyerOrderApi";
+import {confirmReceivedOrder, getBuyerOrders } from "../../../api/buyerOrderApi";
 import type {
     BuyerOrder,
     BuyerOrderItem,
@@ -12,6 +12,7 @@ import { Link, useNavigate } from "react-router";
 import { addCartItem } from "../../../api/cartApi";
 import ProductReviewDialog from "../../purchase/ProductReviewDialog";
 import CartToast from "../../CartToast";
+import CancelOrderDialog from "../../purchase/CancelOrderDialog";
 
 type LoadResult =
     | { page: number; filter: OrderFilter; data: BuyerOrdersResponse }
@@ -24,6 +25,7 @@ const ORDER_TABS = [
     { value: "shipping", label: "Đang giao hàng" },
     { value: "delivered", label: "Đã giao" },
     { value: "completed", label: "Hoàn thành" },
+    { value: "cancelled", label: "Đã hủy" },
 ] as const satisfies readonly {
     value: BuyerOrderStatus | "all";
     label: string;
@@ -46,11 +48,19 @@ export default function PurchasePage() {
     const [buyingAgain, setBuyingAgain] = useState(false);
 
     const [reviewingItem, setReviewingItem] = useState<BuyerOrderItem | null>(null);
-    const [reviewToastId, setReviewToastId] = useState<number | null>(null);
+    const [cancelTarget, setCancelTarget] = useState<BuyerOrder | null>(null);
+    const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
 
-    const closeReviewToast = useCallback(() => {
-        setReviewToastId(null);
+    const closeToast = useCallback(() => {
+        setToast(null);
     }, []);
+
+    function showSuccessToast(message: string) {
+        setToast((current) => ({
+            id: (current?.id ?? 0) + 1,
+            message,
+        }));
+    }
 
     useEffect(() => {
         const controller = new AbortController();
@@ -207,6 +217,7 @@ export default function PurchasePage() {
                             onConfirmReceived={handleConfirmReceived}
                             onBuyAgain={handleBuyAgain}
                             onReviewItem={setReviewingItem}
+                            onCancelOrder={setCancelTarget}
                         />
                     ))}
 
@@ -237,20 +248,34 @@ export default function PurchasePage() {
                     onClose={() => setReviewingItem(null)}
                     onSaved={() => {
                         setReviewingItem(null);
-                        setReviewToastId((id) => (id ?? 0) + 1);
+                        showSuccessToast("Đánh giá thành công")
                         setResult(null);
                         setReloadKey((key) => key + 1);
                     }}
                 />
             )}
 
-            {reviewToastId !== null && (
+            {cancelTarget && (
+                <CancelOrderDialog
+                    key={cancelTarget.id}
+                    order={cancelTarget}
+                    onClose={() => setCancelTarget(null)}
+                    onSaved={() => {
+                        setCancelTarget(null);
+                        showSuccessToast("Hủy đơn hàng thành công")
+                        setResult(null);
+                        setReloadKey((key) => key + 1);
+                    }}
+                />
+            )}
+
+            {toast && (
                 <CartToast
-                    key={reviewToastId}
+                    key={toast.id}
                     kind="success"
-                    message="Đánh giá thành công"
+                    message={toast.message}
                     duration={2000}
-                    onClose={closeReviewToast}
+                    onClose={closeToast}
                 />
             )}
 

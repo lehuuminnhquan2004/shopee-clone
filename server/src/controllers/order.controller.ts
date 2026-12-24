@@ -12,6 +12,7 @@ const BUYER_ORDER_FILTERS = [
     "shipping",
     "delivered",
     "completed",
+    "cancelled"
 ] as const;
 
 export async function confirmReceivedOrder(

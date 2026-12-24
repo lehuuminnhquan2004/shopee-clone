@@ -11,6 +11,7 @@ type Props = {
     onConfirmReceived: (orderId: string) => void;
     onBuyAgain: (order: BuyerOrder) => void;
     onReviewItem: (item: BuyerOrderItem) => void;
+    onCancelOrder: (order: BuyerOrder) => void;
 };
 
 export default function BuyerOrderCard({ order, onReviewItem, ...actionProps }: Props) {

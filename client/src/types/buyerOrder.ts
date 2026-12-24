@@ -28,6 +28,7 @@ export type BuyerOrder = {
         isReviewed: boolean;
         canReview: boolean;
     }[];
+    canCancel:boolean;
 };
 
 export type BuyerOrdersResponse = {

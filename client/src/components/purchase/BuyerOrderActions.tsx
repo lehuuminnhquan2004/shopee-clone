@@ -7,10 +7,11 @@ type Props = {
     confirming: boolean;  // đơn NÀY đang xử lý
     onConfirmReceived: (orderId: string) => void;
     onBuyAgain: (order: BuyerOrder) => void;
+    onCancelOrder:(order: BuyerOrder) => void;
 };
 
 export default function BuyerOrderActions({
-    order, busy, confirming, onConfirmReceived, onBuyAgain,
+    order, busy, confirming, onConfirmReceived, onBuyAgain,onCancelOrder,
 }: Props) {
     switch (order.status) {
         case "delivered":
@@ -38,6 +39,17 @@ export default function BuyerOrderActions({
                     Mua lại
                 </button>
             );
+        case "pending_confirm":
+            return order.canCancel ? (
+                <button
+                    type="button"
+                    className="purchase-order__action purchase-order__action--cancel"
+                    disabled={busy}
+                    onClick={() => onCancelOrder(order)}
+                >
+                    Hủy đơn
+                </button>
+            ) : null;
 
         default:
             return null;

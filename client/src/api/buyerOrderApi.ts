@@ -38,3 +38,12 @@ export async function createOrderItemReview(
         form,
     );
 }
+
+export async function cancelBuyerOrder(
+    orderId: string,
+    reason: string,
+): Promise<void> {
+    await api.patch(`/api/orders/${encodeURIComponent(orderId)}/cancel`,
+        { reason: reason.trim() },
+    );
+}

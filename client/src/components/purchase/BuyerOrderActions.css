@@ -37,6 +37,13 @@
     color: #fff;
 }
 
+.purchase-order__action--primary:hover:not(:disabled) {
+    border-color: #2452c5;
+    background: #2452c5;
+    color: #fff;
+}
+
+/* Nút mua lại */
 .purchase-order__action--buy-again {
     border-color: #2452c5;
     background: #245fc5;
@@ -48,12 +55,17 @@
     color: #fff;
 }
 
-.purchase-order__action--primary:hover:not(:disabled) {
-    border-color: #2452c5;
-    background: #2452c5;
+/* Nút cancel */
+.purchase-order__action--cancel {
+    border-color: #ea1616;
+    background: #db0e0e;
     color: #fff;
 }
-
+.purchase-order__action--cancel:hover:not(:disabled) {
+    border-color: #ff2937;
+    background: #ff1726;
+    color: #fff;
+}
 
 .purchase-order__action:focus-visible {
     outline: 2px solid #2452c5;

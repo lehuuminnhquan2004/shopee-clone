@@ -238,7 +238,9 @@ export default function ProfilePage() {
 
           <div className="profile-row">
             <span />
-            <button type="submit" className="profile-save">Lưu</button>
+            <button type="submit" className="profile-save" disabled={saving}>
+                {saving ? "Đang lưu…" : "Lưu"}
+            </button>
           </div>
         </form>
 

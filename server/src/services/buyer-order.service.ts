@@ -30,6 +30,10 @@ export async function listBuyerOrders({
             createdAt: true,
             deliveredAt: true,
             completedAt: true,
+            paidAt: true,
+            checkout: {
+                select: { paymentMethod: true, paymentStatus: true },
+            },
             shop: {
                 select: { name: true },
             },
@@ -73,6 +77,11 @@ export async function listBuyerOrders({
                     !item.isReviewed &&
                     item.productId !== null,
             })),
+            canCancel:
+                order.status === "pending_confirm" &&
+                order.checkout.paymentMethod === "cod" &&
+                order.checkout.paymentStatus === "unpaid" &&
+                order.paidAt === null,
 
         })),
         pagination: {
