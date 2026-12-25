@@ -33,6 +33,7 @@ export async function getPendingShipments(
                 status: "to_ship",
             },
         },
+        direction: "delivery",
     };
 
     try {
@@ -80,26 +81,33 @@ export async function getPendingShipments(
         );
 
         res.status(200).json({
-            shipments: shipments.map((shipment) => ({
-                id: shipment.id.toString(),
-                trackingCode: shipment.trackingCode,
-                carrier: shipment.carrier,
-                status: shipment.status,
-                handoverMethod: shipment.handoverMethod,
-                pickupAddress: shipment.pickupAddress,
-                pickupContactName: shipment.pickupContactName,
-                pickupContactPhone: shipment.pickupContactPhone,
-                createdAt: shipment.createdAt.toISOString(),
-                order: {
-                    id: shipment.order.id.toString(),
-                    orderCode: shipment.order.orderCode,
-                    status: shipment.order.status,
-                    shop: {
-                        id: shipment.order.shop.id.toString(),
-                        name: shipment.order.shop.name,
+            shipments: shipments.map((shipment) => {
+                const order = shipment.order;
+                if (!order) {
+                    throw new Error(`Vận đơn ${shipment.id} thiếu đơn hàng.`);
+                }
+
+                return {
+                    id: shipment.id.toString(),
+                    trackingCode: shipment.trackingCode,
+                    carrier: shipment.carrier,
+                    status: shipment.status,
+                    handoverMethod: shipment.handoverMethod,
+                    pickupAddress: shipment.pickupAddress,
+                    pickupContactName: shipment.pickupContactName,
+                    pickupContactPhone: shipment.pickupContactPhone,
+                    createdAt: shipment.createdAt.toISOString(),
+                    order: {
+                        id: order.id.toString(),
+                        orderCode: order.orderCode,
+                        status: order.status,
+                        shop: {
+                            id: order.shop.id.toString(),
+                            name: order.shop.name,
+                        },
                     },
-                },
-            })),
+                };
+            }),
             pagination: {
                 page,
                 limit,
@@ -300,6 +308,7 @@ export async function getShippingShipments(
                 status: "shipping",
             },
         },
+        direction: "delivery",
     };
 
     try {
@@ -347,27 +356,33 @@ export async function getShippingShipments(
         );
 
         res.status(200).json({
-            shipments: shipments.map((shipment) => ({
-                id: shipment.id.toString(),
-                trackingCode: shipment.trackingCode,
-                carrier: shipment.carrier,
-                status: shipment.status,
-                handoverMethod: shipment.handoverMethod,
-                pickedUpAt:
-                    shipment.pickedUpAt?.toISOString() ?? null,
-                order: {
-                    id: shipment.order.id.toString(),
-                    orderCode: shipment.order.orderCode,
-                    status: shipment.order.status,
-                    receiverName: shipment.order.receiverName,
-                    receiverPhone: shipment.order.receiverPhone,
-                    shippingAddress: shipment.order.shippingAddress,
-                    shop: {
-                        id: shipment.order.shop.id.toString(),
-                        name: shipment.order.shop.name,
+            shipments: shipments.map((shipment) => {
+                const order = shipment.order
+                if (!order) {
+                    throw new Error(`Vận đơn ${shipment.id} thiếu đơn hàng.`);
+                }
+                return ({
+                    id: shipment.id.toString(),
+                    trackingCode: shipment.trackingCode,
+                    carrier: shipment.carrier,
+                    status: shipment.status,
+                    handoverMethod: shipment.handoverMethod,
+                    pickedUpAt:
+                        shipment.pickedUpAt?.toISOString() ?? null,
+                    order: {
+                        id: order.id.toString(),
+                        orderCode: order.orderCode,
+                        status: order.status,
+                        receiverName: order.receiverName,
+                        receiverPhone: order.receiverPhone,
+                        shippingAddress: order.shippingAddress,
+                        shop: {
+                            id: order.shop.id.toString(),
+                            name: order.shop.name,
+                        },
                     },
-                },
-            })),
+                })
+            }),
             pagination: {
                 page,
                 limit,

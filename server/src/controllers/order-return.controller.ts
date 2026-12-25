@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import {
+    decideOrderReturn,
     OrderReturnError,
     requestOrderReturn,
 } from "../services/order-return.service.js";
@@ -15,7 +16,17 @@ function readReason(value: unknown): string {
 
     return reason;
 }
+function readHandoverMethod(value: unknown): "drop_off" | "pickup" {
+    if (value === "drop_off" || value === "pickup") {
+        return value;
+    }
 
+    throw new OrderReturnError(
+        400,
+        "INVALID_RETURN_HANDOVER_METHOD",
+        "Vui lòng chọn tự mang hàng đến kho hoặc để đơn vị vận chuyển đến lấy.",
+    );
+}
 function respondReturnError(res: Response, error: unknown): void {
     if (error instanceof OrderReturnError) {
         res.status(error.status).json({ code: error.code, message: error.message });
@@ -42,9 +53,34 @@ export async function createBuyerReturnRequest(req: Request, res: Response) {
             orderId: res.locals.orderId,
             buyerId: buyer.id,
             reason: readReason(req.body?.reason),
+            handoverMethod: readHandoverMethod(req.body?.handoverMethod),
         });
 
         res.status(result.reused ? 200 : 201).json(result);
+    } catch (error) {
+        respondReturnError(res, error);
+    }
+}
+
+export async function approveReturnRequest(_req: Request, res: Response) {
+    try {
+        const result = await decideOrderReturn(res.locals.orderId, { action: "approve" });
+        res.json(result);
+    } catch (error) {
+        respondReturnError(res, error);
+    }
+}
+
+export async function rejectReturnRequest(req: Request, res: Response) {
+    try {
+        const result = await decideOrderReturn(
+            res.locals.orderId,
+            {
+                action: "reject",
+                reason: readReason(req.body?.reason),
+            }
+        );
+        res.json(result);
     } catch (error) {
         respondReturnError(res, error);
     }

@@ -94,7 +94,7 @@ export async function confirmSimulatedPickup(shipmentId: bigint) {
                 FROM "orders" AS o
                 INNER JOIN "shipments" AS s
                     ON s."order_id" = o."id"
-                WHERE s."id" = ${shipmentId}
+                WHERE s."id" = ${shipmentId} AND s."direction" = 'delivery'
                 FOR UPDATE OF o
             `;
 
@@ -157,6 +157,14 @@ export async function confirmSimulatedPickup(shipmentId: bigint) {
             }
 
             const order = shipment.order;
+
+            if (!order) {
+                throw new ShipmentError(
+                    404,
+                    "SHIPMENT_NOT_FOUND",
+                    "Không tìm thấy vận đơn.",
+                );
+            }
 
             //Đơn đã được cập nhập rồi
             if (
@@ -284,7 +292,7 @@ export async function confirmSimulatedDelivery(
                 FROM "orders" AS o
                 INNER JOIN "shipments" AS s
                     ON s."order_id" = o."id"
-                WHERE s."id" = ${shipmentId}
+                WHERE s."id" = ${shipmentId} AND s."direction" = 'delivery'
                 FOR UPDATE OF o
             `;
 
@@ -356,6 +364,14 @@ export async function confirmSimulatedDelivery(
 
             const order = shipment.order;
 
+            if (!order) {
+                throw new ShipmentError(
+                    404,
+                    "SHIPMENT_NOT_FOUND",
+                    "Không tìm thấy vận đơn.",
+                );
+            }
+
             // Đã giao thành công trước đó:
             // giữ nguyên ảnh, thời gian và trạng thái hiện tại.
             if (
@@ -417,8 +433,8 @@ export async function confirmSimulatedDelivery(
             });
 
             const shouldMarkPaid =
-                shipment.order.checkout.paymentMethod === "cod" &&
-                shipment.order.paidAt === null;
+                order.checkout.paymentMethod === "cod" &&
+                order.paidAt === null;
 
             const updatedOrder = await tx.order.update({
                 where: {

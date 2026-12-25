@@ -226,7 +226,7 @@ export async function createSellerShipment(
         reused: result.reused,
         shipment: {
             id: result.shipment.id.toString(),
-            orderId: result.shipment.orderId.toString(),
+            orderId: orderId.toString(),
             trackingCode: result.shipment.trackingCode,
             carrier: result.shipment.carrier,
             status: result.shipment.status,

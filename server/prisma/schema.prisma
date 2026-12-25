@@ -54,7 +54,7 @@ model User {
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(3)
   shop            Shop?
-  buyerWallet BuyerWallet?
+  buyerWallet     BuyerWallet?
   cartItems       CartItem[]
   addresses       UserAddress[]
   checkouts       Checkout[]
@@ -124,11 +124,11 @@ model Shop {
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  owner   User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  product Product[]
-  orders  Order[]
-  wallet      ShopWallet?
-  settlements OrderSettlement[]
+  owner               User                 @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  product             Product[]
+  orders              Order[]
+  wallet              ShopWallet?
+  settlements         OrderSettlement[]
   productImageUploads ProductImageUpload[]
 
   @@map("shops")
@@ -167,7 +167,7 @@ model Product {
   shopId        BigInt           @map("shop_id")
   categoryId    BigInt           @map("category_id")
   name          String           @db.VarChar(255)
-  searchText String @default("") @map("search_text") @db.Text
+  searchText    String           @default("") @map("search_text") @db.Text
   slug          String           @unique @db.VarChar(300)
   description   String?          @db.Text
   conditionType ProductCondition @default(new) @map("condition_type")
@@ -193,19 +193,19 @@ model Product {
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  shop       Shop           @relation(fields: [shopId], references: [id], onDelete: Restrict)
-  category   Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  shop       Shop            @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  category   Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   images     ProductImage[]
   tiers      ProductTier[]
   models     ProductModel[]
   orderItems OrderItem[]
-  reviews ProductReview[]
+  reviews    ProductReview[]
 
+  @@unique([id, shopId], map: "uq_products_id_shop")
   @@index([shopId, status], map: "idx_products_shop")
   @@index([categoryId, status], map: "idx_products_category")
   @@index([soldCount], map: "idx_products_sold")
   @@index([minPrice], map: "idx_products_price")
-  @@unique([id, shopId], map: "uq_products_id_shop")
   @@map("products")
 }
 
@@ -265,15 +265,15 @@ model ProductModel {
   status        ProductModelStatus @default(active)
   createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  shopId BigInt  @map("shop_id")
-  gtin   String? @db.VarChar(14)
+  shopId        BigInt             @map("shop_id")
+  gtin          String?            @db.VarChar(14)
 
-  product     Product           @relation( fields: [productId, shopId],  references: [id, shopId], onDelete: Cascade)
+  product     Product           @relation(fields: [productId, shopId], references: [id, shopId], onDelete: Cascade)
   tierOptions ModelTierOption[]
   inventory   Inventory?
   cartItems   CartItem[]
   orderItems  OrderItem[]
-  
+
   @@unique([productId, optionKey], map: "uq_models_combo")
   @@unique([shopId, sku], map: "uq_models_shop_sku")
   @@map("product_models")
@@ -349,18 +349,18 @@ model Ward {
 }
 
 model UserAddress {
-  id            BigInt      @id @default(autoincrement())
-  userId        BigInt      @map("user_id")
-  wardId        Int         @map("ward_id")
-  receiverName  String      @map("receiver_name") @db.VarChar(100)
-  receiverPhone String      @map("receiver_phone") @db.VarChar(20)
-  addressDetail String      @map("address_detail") @db.VarChar(255)
-  addressType   AddressType @default(home) @map("address_type")
-  isDefault     Boolean     @default(false) @map("is_default")
-  isPickupAddress Boolean @default(false) @map("is_pickup_address")
-  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt     DateTime?   @map("deleted_at") @db.Timestamptz(3)
+  id              BigInt      @id @default(autoincrement())
+  userId          BigInt      @map("user_id")
+  wardId          Int         @map("ward_id")
+  receiverName    String      @map("receiver_name") @db.VarChar(100)
+  receiverPhone   String      @map("receiver_phone") @db.VarChar(20)
+  addressDetail   String      @map("address_detail") @db.VarChar(255)
+  addressType     AddressType @default(home) @map("address_type")
+  isDefault       Boolean     @default(false) @map("is_default")
+  isPickupAddress Boolean     @default(false) @map("is_pickup_address")
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   ward Ward @relation(fields: [wardId], references: [id], onDelete: Restrict)
@@ -467,13 +467,13 @@ model Order {
   user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   shop     Shop     @relation(fields: [shopId], references: [id], onDelete: Restrict)
 
-  items    OrderItem[]
-  shipment Shipment?
-  settlement OrderSettlement?
+  items       OrderItem[]
+  shipment    Shipment?
+  settlement  OrderSettlement?
   orderReturn OrderReturn?
 
-  @@index([status, deliveredAt, id], map: "idx_orders_auto_complete")
   @@unique([checkoutId, shopId], map: "uq_orders_checkout_shop")
+  @@index([status, deliveredAt, id], map: "idx_orders_auto_complete")
   @@index([userId, status, createdAt], map: "idx_orders_user")
   @@index([shopId, status, createdAt], map: "idx_orders_shop")
   @@map("orders")
@@ -498,10 +498,10 @@ model OrderItem {
 
   isReviewed Boolean @default(false) @map("is_reviewed")
 
-  order   Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  product Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
-  model   ProductModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
-  review ProductReview?
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  model   ProductModel?  @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  review  ProductReview?
 
   @@index([orderId], map: "idx_oi_order")
   @@index([productId], map: "idx_oi_product")
@@ -524,9 +524,16 @@ enum HandoverMethod {
   drop_off // shop mang ra bưu cục
 }
 
+enum ShipmentDirection {
+  delivery // shop → người mua
+  return_pickup // người mua → kho
+  return_to_shop // kho → shop
+  return_to_buyer // kiểm tra không đạt
+}
+
 model Shipment {
   id      BigInt @id @default(autoincrement())
-  orderId BigInt @unique @map("order_id")
+  orderId BigInt? @unique @map("order_id")
 
   trackingCode   String         @unique @map("tracking_code")
   carrier        String
@@ -538,22 +545,26 @@ model Shipment {
   pickupContactPhone String? @map("pickup_contact_phone") @db.VarChar(20)
   failureReason      String? @map("failure_reason")
 
+  direction ShipmentDirection @default(delivery)
+  returnId  BigInt?           @map("return_id")
+
   // Lịch hẹn lấy hàng.
   pickupAt DateTime? @map("pickup_at") @db.Timestamptz(3)
 
   // Thời điểm thực tế.
-  pickedUpAt  DateTime? @map("picked_up_at") @db.Timestamptz(3)
-  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(3)
+  pickedUpAt    DateTime? @map("picked_up_at") @db.Timestamptz(3)
+  deliveredAt   DateTime? @map("delivered_at") @db.Timestamptz(3)
   proofImageUrl String?   @map("proof_image_url") @db.VarChar(500)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderReturn OrderReturn? @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  order       Order?        @relation(fields: [orderId], references: [id], onDelete: Restrict)
 
+  @@unique([returnId, direction])
   @@map("shipments")
 }
-
 
 enum SettlementSource {
   buyer
@@ -586,7 +597,7 @@ model OrderSettlement {
   netAmount   BigInt @map("net_amount")
 
   source    SettlementSource
-  settledAt DateTime @default(now()) @map("settled_at") @db.Timestamptz(3)
+  settledAt DateTime         @default(now()) @map("settled_at") @db.Timestamptz(3)
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
   shop  Shop  @relation(fields: [shopId], references: [id], onDelete: Restrict)
@@ -616,20 +627,32 @@ enum OrderReturnStatus {
   awaiting_return
   rejected
   refunded
+  in_transit
+  received
+  cancelled
 }
 
+
 model OrderReturn {
-  id           BigInt            @id @default(autoincrement())
-  orderId      BigInt            @unique @map("order_id")
-  status       OrderReturnStatus @default(requested)
-  reason       String            @db.VarChar(500)
-  rejectReason String?           @map("reject_reason") @db.VarChar(500)
-  requestedAt  DateTime          @default(now()) @map("requested_at") @db.Timestamptz(3)
-  decidedAt    DateTime?         @map("decided_at") @db.Timestamptz(3)
+  id             BigInt                @id @default(autoincrement())
+  orderId        BigInt                @unique @map("order_id")
+  status         OrderReturnStatus     @default(requested)
+  reason         String                @db.VarChar(500)
+  rejectReason   String?               @map("reject_reason") @db.VarChar(500)
+  requestedAt    DateTime              @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedAt      DateTime?             @map("decided_at") @db.Timestamptz(3)
+  handoverMethod HandoverMethod? @map("handover_method")
+  handoverDueAt  DateTime?             @map("handover_due_at") @db.Timestamptz(3)
+  handedOverAt   DateTime?             @map("handed_over_at") @db.Timestamptz(3)
+  receivedAt     DateTime?             @map("received_at") @db.Timestamptz(3)
+  inspectedAt    DateTime?             @map("inspected_at") @db.Timestamptz(3)
+  cancelledAt    DateTime?             @map("cancelled_at") @db.Timestamptz(3)
 
-  order  Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  refund BuyerWalletRefund?
+  shipments Shipment[]
+  order     Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refund    BuyerWalletRefund?
 
+  @@index([status, handoverDueAt, id])
   @@index([status, requestedAt, id])
   @@map("order_returns")
 }

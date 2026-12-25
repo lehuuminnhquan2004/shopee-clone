@@ -1,0 +1,21 @@
+import { Router } from "express";
+import { requireAdmin } from "../middlewares/requireAdmin.js";
+import { requireAuth } from "../middlewares/requireAuth.js";
+import { validateConfirmReceivedOrderId } from "../middlewares/validateConfirmReceivedOrderId.js";
+import { approveReturnRequest, rejectReturnRequest } from "../controllers/order-return.controller.js";
+
+export const adminOrderReturnRouter = Router();
+
+adminOrderReturnRouter.use(requireAuth, requireAdmin);
+
+adminOrderReturnRouter.patch(
+    "/orders/:orderId/return-request/approve",
+    validateConfirmReceivedOrderId,
+    approveReturnRequest,
+);
+
+adminOrderReturnRouter.patch(
+    "/orders/:orderId/return-request/reject",
+    validateConfirmReceivedOrderId,
+    rejectReturnRequest,
+);
