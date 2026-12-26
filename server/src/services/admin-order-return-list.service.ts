@@ -9,24 +9,58 @@ export type AdminReturnQueue =
 const PAGE_SIZE = 20;
 export const ADMIN_RETURN_MAX_PAGE = 1000;
 
+export const RETURN_TRANSPORT_PHASES = [
+    "pickup",
+    "warehouse",
+    "delivery",
+] as const;
+
+export type ReturnTransportPhase = typeof RETURN_TRANSPORT_PHASES[number];
+
 export async function listAdminOrderReturns(
     queue: AdminReturnQueue,
     page: number,
+    transportPhase?: ReturnTransportPhase,
 ) {
     let where: Prisma.OrderReturnWhereInput = {};
 
     if (queue === "transport") {
-        where = {
-            OR: [
-                {
-                    status: "awaiting_return",
-                    handoverDueAt: { gt: new Date() },
-                    shipments: { some: { direction: "return_pickup", status: "created", carrier: "SIMULATED" } },
+        const awaitingHandover = {
+            status: "awaiting_return",
+            handoverDueAt: { gt: new Date() },
+            shipments: {
+                some: {
+                    direction: "return_pickup",
+                    carrier: "SIMULATED",
+                    status: "created",
                 },
+            },
+        } satisfies Prisma.OrderReturnWhereInput;
+
+        const pickup = {
+            ...awaitingHandover,
+            handoverMethod: "pickup",
+        } satisfies Prisma.OrderReturnWhereInput;
+
+        const warehouse = {
+            OR: [
+                { ...awaitingHandover, handoverMethod: "drop_off" },
                 {
                     status: "in_transit",
-                    shipments: { some: { direction: "return_pickup", status: "in_transit", carrier: "SIMULATED" } },
+                    handoverMethod: "pickup",
+                    shipments: {
+                        some: {
+                            direction: "return_pickup",
+                            carrier: "SIMULATED",
+                            status: "in_transit",
+                        },
+                    },
                 },
+            ],
+        } satisfies Prisma.OrderReturnWhereInput;
+
+        const delivery = {
+            OR: [
                 {
                     inspectedAt: { not: null },
                     status: "refunded",
@@ -38,7 +72,15 @@ export async function listAdminOrderReturns(
                     shipments: { none: { direction: "return_to_buyer", status: { notIn: ["created", "in_transit"] } } },
                 },
             ],
-        };
+        }satisfies Prisma.OrderReturnWhereInput;
+
+        const transportFilters = { pickup, warehouse, delivery };
+
+        where = transportPhase
+            ? transportFilters[transportPhase]
+            : { OR: Object.values(transportFilters) };
+
+
     } else if (queue === "forward") {
         where = {
             inspectedAt: { not: null },

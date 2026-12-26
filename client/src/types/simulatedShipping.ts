@@ -130,3 +130,5 @@ export type GetSimulatedReturnShipmentsResponse = {
     shipments: SimulatedReturnShipment[];
     pagination: { page: number; hasNextPage: boolean };
 };
+
+export type ReturnTransportPhase = "pickup" | "warehouse" | "delivery"

@@ -35,7 +35,12 @@
     gap: 6px;
 }
 
+.simulated-shipping-return-phases {
+    margin-bottom: 12px;
+}
+
 .simulated-shipping-toolbar button,
+.simulated-shipping-return-phases button,
 .simulated-shipping-pagination button {
     min-height: 36px;
     padding: 6px 12px;
@@ -66,18 +71,21 @@
 }
 
 .simulated-shipping-toolbar button:not(:disabled):hover,
+.simulated-shipping-return-phases button:not(:disabled):hover,
 .simulated-shipping-pagination button:not(:disabled):hover {
     border-color: #9cc7ec;
     color: #006bc4;
 }
 
 .simulated-shipping-toolbar button:disabled,
+.simulated-shipping-return-phases button:disabled,
 .simulated-shipping-pagination button:disabled {
     opacity: 0.65;
     cursor: not-allowed;
 }
 
 .simulated-shipping-toolbar button:focus-visible,
+.simulated-shipping-return-phases button:focus-visible,
 .simulated-shipping-pagination button:focus-visible {
     outline: 2px solid #006bc4;
     outline-offset: 2px;
@@ -151,6 +159,7 @@
     }
 
     .simulated-shipping-toolbar button,
+    .simulated-shipping-return-phases button,
     .simulated-shipping-pagination button {
         min-height: 44px;
     }

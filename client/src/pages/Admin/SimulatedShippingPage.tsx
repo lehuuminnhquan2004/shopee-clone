@@ -3,7 +3,7 @@ import axios from "axios";
 import { getPendingShipments, getShippingShipments, getSimulatedReturnShipments, pickupSimulatedShipment, updateSimulatedReturnShipment } from "../../api/simulatedShippingApi";
 import { useEffect, useRef, useState } from "react";
 import { FiRefreshCw } from "react-icons/fi";
-import type { GetPendingShipmentsResponse, GetShippingShipmentsResponse, GetSimulatedReturnShipmentsResponse, ShippingShipment, SimulatedReturnShipment } from "../../types/simulatedShipping";
+import type { GetPendingShipmentsResponse, GetShippingShipmentsResponse, GetSimulatedReturnShipmentsResponse, ReturnTransportPhase, ShippingShipment, SimulatedReturnShipment } from "../../types/simulatedShipping";
 import PendingShipmentCard from "../../components/admin/PendingShipmentCard";
 import ShippingShipmentCard from "../../components/admin/ShippingShipmentCard";
 import ReturnShipmentCard from "../../components/admin/ReturnShipmentCard";
@@ -11,6 +11,12 @@ import "./SimulatedShippingPage.css";
 import DeliveryProofDialog from "../../components/admin/DeliveryProofDialog";
 
 type ShipmentTab = "pending" | "shipping" | "return";
+
+const RETURN_PHASE_TABS: { value: ReturnTransportPhase; label: string }[] = [
+    { value: "pickup", label: "Chờ nhận từ người trả" },
+    { value: "warehouse", label: "Chờ kho nhận" },
+    { value: "delivery", label: "Chờ giao lại" },
+];
 
 type ShipmentListData =
     | (GetPendingShipmentsResponse & { kind: "pending" })
@@ -52,6 +58,8 @@ export default function SimulatedShippingPage() {
         ? data.pagination.hasNextPage
         : data !== null && page < data.pagination.totalPages && page < 100000;
 
+    const [returnPhase, setReturnPhase] = useState<ReturnTransportPhase>("pickup");
+
     useEffect(() => {
         const controller = new AbortController();
 
@@ -68,7 +76,7 @@ export default function SimulatedShippingPage() {
                 } else if (tab === "shipping") {
                     result = { ...(await getShippingShipments(query, controller.signal)), kind: "shipping" };
                 } else {
-                    result = { ...(await getSimulatedReturnShipments(page, controller.signal)), kind: "return" };
+                    result = { ...(await getSimulatedReturnShipments(page, returnPhase, controller.signal)), kind: "return" };
                 }
 
                 if (controller.signal.aborted) return;
@@ -107,7 +115,20 @@ export default function SimulatedShippingPage() {
         void loadShipments();
 
         return () => controller.abort();
-    }, [page, reloadCount, tab]);
+    }, [page, reloadCount, tab, returnPhase]);
+
+    function handleReturnPhaseChange(nextPhase: ReturnTransportPhase) {
+        if (nextPhase === returnPhase || receivingRef.current || deliveryTarget !== null) {
+            return;
+        }
+
+        setReturnPhase(nextPhase);
+        setPage(1);
+        setLoading(true);
+        setData(null);
+        setError(null);
+        setActionNotice(null);
+    }
 
     function handleTabChange(nextTab: ShipmentTab) {
         if (nextTab === tab
@@ -308,6 +329,26 @@ export default function SimulatedShippingPage() {
                         Tải lại
                     </button>
                 </div>
+
+                {tab === "return" && (
+                    <div
+                        className="simulated-shipping-tabs simulated-shipping-return-phases"
+                        role="group"
+                        aria-label="Giai đoạn xử lý hàng trả"
+                    >
+                        {RETURN_PHASE_TABS.map(({ value, label }) => (
+                            <button
+                                key={value}
+                                type="button"
+                                aria-pressed={returnPhase === value}
+                                disabled={actionsLocked}
+                                onClick={() => handleReturnPhaseChange(value)}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                )}
 
                 {actionNotice && (
                     <p

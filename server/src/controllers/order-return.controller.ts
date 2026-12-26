@@ -8,7 +8,7 @@ import {
     processReturnForward,
     requestOrderReturn,
 } from "../services/order-return.service.js";
-import { ADMIN_RETURN_MAX_PAGE, listAdminOrderReturns } from "../services/admin-order-return-list.service.js";
+import { ADMIN_RETURN_MAX_PAGE, listAdminOrderReturns, RETURN_TRANSPORT_PHASES } from "../services/admin-order-return-list.service.js";
 
 function readReason(value: unknown): string {
     const reason = typeof value === "string" ? value.trim() : "";
@@ -181,6 +181,15 @@ export async function getAdminOrderReturns(req: Request, res: Response) {
 }
 export async function getSimulatedReturnShipments(req: Request, res: Response) {
     const rawPage = req.query.page ?? "1";
+
+    const rawPhase = req.query.phase ?? "pickup";
+    const phase = RETURN_TRANSPORT_PHASES.find((value) => value === rawPhase);
+
+    if (!phase) {
+        res.status(400).json({ message: "Nhóm vận đơn trả hàng không hợp lệ." });
+        return;
+    }
+
     if (
         typeof rawPage !== "string" ||
         !/^[1-9]\d{0,3}$/.test(rawPage) ||
@@ -191,7 +200,11 @@ export async function getSimulatedReturnShipments(req: Request, res: Response) {
     }
 
     try {
-        const { returns, pagination } = await listAdminOrderReturns("transport", Number(rawPage));
+        const { returns, pagination } = await listAdminOrderReturns(
+            "transport",
+            Number(rawPage),
+            phase,
+        );
         const warehouse = getReturnWarehouseContact();
         const shipments = returns.map((row) => {
             const isInbound = row.status === "awaiting_return" || row.status === "in_transit";

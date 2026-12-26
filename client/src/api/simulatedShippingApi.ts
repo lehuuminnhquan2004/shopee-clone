@@ -8,6 +8,7 @@ import type {
     PendingShipmentsQuery,
     PickupShipmentResponse,
     ShippingShipmentsQuery,
+    ReturnTransportPhase,
 } from "../types/simulatedShipping";
 
 export async function getPendingShipments(
@@ -74,10 +75,10 @@ export async function deliverSimulatedShipment(
 
     return data;
 }
-export async function getSimulatedReturnShipments(page: number, signal?: AbortSignal) {
+export async function getSimulatedReturnShipments(page: number,phase:ReturnTransportPhase, signal?: AbortSignal) {
     const { data } = await api.get<GetSimulatedReturnShipmentsResponse>(
         "/api/simulated-shipping/return-shipments",
-        { params: { page }, signal, timeout: 10000 },
+        { params: { page,phase }, signal, timeout: 10000 },
     );
     return data;
 }
