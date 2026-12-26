@@ -391,3 +391,81 @@ export async function confirmReturnHandover(
         };
     }, { isolationLevel: "ReadCommitted" });
 }
+
+export async function expireOrderReturn(orderId: bigint): Promise<boolean> {
+    return prisma.$transaction(async (tx) => {
+        const order = await lockReturnOrder(tx, orderId);
+        const request = order.orderReturn;
+        const now = new Date();
+
+        if (
+            !request ||
+            request.status !== "awaiting_return" ||
+            request.handoverDueAt === null ||
+            request.handoverDueAt.getTime() > now.getTime()
+        ) {
+            return false;
+        }
+
+        if (
+            order.status !== "return_refund" ||
+            order.settlement !== null ||
+            request.handedOverAt !== null ||
+            request.receivedAt !== null
+        ) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_EXPIRATION_CONFLICT",
+                "Yêu cầu quá hạn có trạng thái đơn hoặc thông tin bàn giao không khớp.",
+            );
+        }
+
+        const shipment = await tx.shipment.findUnique({
+            where: {
+                returnId_direction: {
+                    returnId: request.id,
+                    direction: "return_pickup",
+                },
+            },
+            select: {
+                id: true,
+                status: true,
+                pickedUpAt: true,
+                deliveredAt: true,
+            },
+        });
+
+        if (
+            !shipment ||
+            shipment.status !== "created" ||
+            shipment.pickedUpAt !== null ||
+            shipment.deliveredAt !== null
+        ) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_SHIPMENT_INCONSISTENT",
+                "Vận đơn trả hàng thiếu hoặc không phù hợp để hủy do quá hạn.",
+            );
+        }
+
+        await tx.shipment.update({
+            where: { id: shipment.id },
+            data: { status: "cancelled" },
+        });
+
+        await tx.orderReturn.update({
+            where: { id: request.id },
+            data: {
+                status: "cancelled",
+                cancelledAt: now,
+            },
+        });
+
+        await tx.order.update({
+            where: { id: order.id },
+            data: { status: "delivered" },
+        });
+
+        return true;
+    }, { isolationLevel: "ReadCommitted" });
+}
