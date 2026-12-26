@@ -1,19 +1,21 @@
 import { getApiErrorMessage } from "../../lib/api";
 import axios from "axios";
-import { getPendingShipments, getShippingShipments, pickupSimulatedShipment } from "../../api/simulatedShippingApi";
+import { getPendingShipments, getShippingShipments, getSimulatedReturnShipments, pickupSimulatedShipment, updateSimulatedReturnShipment } from "../../api/simulatedShippingApi";
 import { useEffect, useRef, useState } from "react";
 import { FiRefreshCw } from "react-icons/fi";
-import type { GetPendingShipmentsResponse, GetShippingShipmentsResponse, ShippingShipment } from "../../types/simulatedShipping";
+import type { GetPendingShipmentsResponse, GetShippingShipmentsResponse, GetSimulatedReturnShipmentsResponse, ShippingShipment, SimulatedReturnShipment } from "../../types/simulatedShipping";
 import PendingShipmentCard from "../../components/admin/PendingShipmentCard";
 import ShippingShipmentCard from "../../components/admin/ShippingShipmentCard";
+import ReturnShipmentCard from "../../components/admin/ReturnShipmentCard";
 import "./SimulatedShippingPage.css";
 import DeliveryProofDialog from "../../components/admin/DeliveryProofDialog";
 
-type ShipmentTab = "pending" | "shipping";
+type ShipmentTab = "pending" | "shipping" | "return";
 
 type ShipmentListData =
     | (GetPendingShipmentsResponse & { kind: "pending" })
-    | (GetShippingShipmentsResponse & { kind: "shipping" });
+    | (GetShippingShipmentsResponse & { kind: "shipping" })
+    | (GetSimulatedReturnShipmentsResponse & { kind: "return" });
 
 export default function SimulatedShippingPage() {
 
@@ -46,6 +48,9 @@ export default function SimulatedShippingPage() {
     const [deliveryTarget, setDeliveryTarget] = useState<Pick<ShippingShipment, "id" | "trackingCode"> | null>(null);
 
     const actionsLocked = receivingShipmentId !== null || deliveryTarget !== null;
+    const canGoNext = data?.kind === "return"
+        ? data.pagination.hasNextPage
+        : data !== null && page < data.pagination.totalPages && page < 100000;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -57,24 +62,21 @@ export default function SimulatedShippingPage() {
 
             try {
                 const query = { page, limit: 20 };
-                const result: ShipmentListData = tab === "pending"
-                    ? {
-                        ...(await getPendingShipments(query, controller.signal)),
-                        kind: "pending",
-                    }
-                    : {
-                        ...(await getShippingShipments(query, controller.signal)),
-                        kind: "shipping",
-                    };
+                let result: ShipmentListData;
+                if (tab === "pending") {
+                    result = { ...(await getPendingShipments(query, controller.signal)), kind: "pending" };
+                } else if (tab === "shipping") {
+                    result = { ...(await getShippingShipments(query, controller.signal)), kind: "shipping" };
+                } else {
+                    result = { ...(await getSimulatedReturnShipments(page, controller.signal)), kind: "return" };
+                }
 
                 if (controller.signal.aborted) return;
 
-                // Người khác có thể đã nhận hàng, khiến số trang giảm.
-                const lastPage = Math.max(
-                    1,
-                    Math.min(100000, result.pagination.totalPages),
-                );
-
+                // Khi thao tác làm rỗng trang cuối, quay về trang trước.
+                const lastPage = result.kind === "return"
+                    ? result.shipments.length === 0 ? Math.max(1, page - 1) : page
+                    : Math.max(1, Math.min(100000, result.pagination.totalPages));
                 if (page > lastPage) {
                     setPage(lastPage);
                     return;
@@ -139,8 +141,7 @@ export default function SimulatedShippingPage() {
             !data ||
             nextPage === page ||
             nextPage < 1 ||
-            nextPage > data.pagination.totalPages ||
-            nextPage > 100000
+            (nextPage > page && !canGoNext)
         ) {
             return;
         }
@@ -196,6 +197,33 @@ export default function SimulatedShippingPage() {
         }
     }
 
+    async function handleReturnAction(shipment: SimulatedReturnShipment) {
+        if (tab !== "return" || loading || receivingRef.current || deliveryTarget !== null) return;
+
+        receivingRef.current = true;
+        setReceivingShipmentId(shipment.orderId);
+        setActionNotice(null);
+
+        try {
+            await updateSimulatedReturnShipment(shipment.orderId, shipment.action);
+            if (!mountedRef.current) return;
+            setActionNotice({ kind: "success", message: "Đã cập nhật vận đơn trả hàng." });
+        } catch (error) {
+            if (!mountedRef.current) return;
+            setActionNotice({
+                kind: "error",
+                message: getApiErrorMessage(error, "Không thể cập nhật vận đơn trả hàng."),
+            });
+        } finally {
+            receivingRef.current = false;
+            if (mountedRef.current) {
+                setReceivingShipmentId(null);
+                setLoading(true);
+                setReloadCount((count) => count + 1);
+            }
+        }
+    }
+
     function handleOpenDelivery(shipment: ShippingShipment) {
         if (
             tab !== "shipping" ||
@@ -241,7 +269,7 @@ export default function SimulatedShippingPage() {
                 </h1>
 
                 <p className="simulated-shipping-description">
-                    Quản lý vận đơn chờ nhận hàng và đang giao đến người nhận.
+                    Quản lý vận đơn giao hàng và trả hàng.
                 </p>
                 <div className="simulated-shipping-toolbar">
                     <div className="simulated-shipping-tabs" role="group" aria-label="Nhóm vận đơn">
@@ -260,6 +288,14 @@ export default function SimulatedShippingPage() {
                             onClick={() => handleTabChange("shipping")}
                         >
                             Đang giao{data?.kind === "shipping" && ` (${data.pagination.total})`}
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={tab === "return"}
+                            disabled={actionsLocked}
+                            onClick={() => handleTabChange("return")}
+                        >
+                            Hoàn trả
                         </button>
                     </div>
                     <button
@@ -297,7 +333,9 @@ export default function SimulatedShippingPage() {
                             <p className="simulated-shipping-message">
                                 {data.kind === "pending"
                                     ? "Hiện không có vận đơn nào đang chờ nhận hàng."
-                                    : "Hiện không có vận đơn nào đang giao."}
+                                    : data.kind === "shipping"
+                                        ? "Hiện không có vận đơn nào đang giao."
+                                        : "Hiện không có vận đơn trả hàng cần xử lý."}
                             </p>
                         ) : (
                             <>
@@ -311,12 +349,21 @@ export default function SimulatedShippingPage() {
                                                 onPickup={handlePickup}
                                             />
                                         </li>
-                                    )) : data.shipments.map((shipment) => (
+                                    )) : data.kind === "shipping" ? data.shipments.map((shipment) => (
                                         <li key={shipment.id}>
                                             <ShippingShipmentCard
                                                 shipment={shipment}
                                                 actionsDisabled={loading || actionsLocked}
                                                 onDeliver={handleOpenDelivery}
+                                            />
+                                        </li>
+                                    )) : data.shipments.map((shipment) => (
+                                        <li key={shipment.orderId}>
+                                            <ReturnShipmentCard
+                                                shipment={shipment}
+                                                busy={receivingShipmentId === shipment.orderId}
+                                                disabled={loading || actionsLocked}
+                                                onAction={handleReturnAction}
                                             />
                                         </li>
                                     ))}
@@ -336,10 +383,8 @@ export default function SimulatedShippingPage() {
                                     </button>
 
                                     <span>
-                                        {" "}
-                                        Trang {data.pagination.page} /{" "}
-                                        {data.pagination.totalPages}
-                                        {" "}
+                                        Trang {data.pagination.page}
+                                        {data.kind !== "return" && ` / ${data.pagination.totalPages}`}
                                     </span>
 
                                     <button
@@ -347,8 +392,7 @@ export default function SimulatedShippingPage() {
                                         disabled={
                                             loading ||
                                             actionsLocked ||
-                                            page >= data.pagination.totalPages ||
-                                            page >= 100000
+                                            !canGoNext
                                         }
                                         onClick={() => handlePageChange(page + 1)}
                                     >

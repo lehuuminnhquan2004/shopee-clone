@@ -3,6 +3,7 @@ import {
     confirmReturnHandover,
     decideOrderReturn,
     inspectOrderReturn,
+    getReturnWarehouseContact,
     OrderReturnError,
     processReturnForward,
     requestOrderReturn,
@@ -131,7 +132,7 @@ export async function inspectReturnAtWarehouse(req: Request, res: Response) {
     }
 }
 
-function handleReturnForward(action: "prepare" | "pickup" | "deliver") {
+function handleReturnForward(action: "start" | "deliver") {
     return async (_req: Request, res: Response) => {
         try {
             const result = await processReturnForward(res.locals.orderId, action);
@@ -142,8 +143,7 @@ function handleReturnForward(action: "prepare" | "pickup" | "deliver") {
     };
 }
 
-export const prepareReturnFromWarehouse = handleReturnForward("prepare");
-export const pickupReturnFromWarehouse = handleReturnForward("pickup");
+export const startReturnFromWarehouse = handleReturnForward("start");
 export const deliverReturnFromWarehouse = handleReturnForward("deliver");
 
 const ADMIN_RETURN_QUEUES = [
@@ -175,6 +175,51 @@ export async function getAdminOrderReturns(req: Request, res: Response) {
 
     try {
         res.json(await listAdminOrderReturns(queue, Number(rawPage)));
+    } catch (error) {
+        respondReturnError(res, error);
+    }
+}
+export async function getSimulatedReturnShipments(req: Request, res: Response) {
+    const rawPage = req.query.page ?? "1";
+    if (
+        typeof rawPage !== "string" ||
+        !/^[1-9]\d{0,3}$/.test(rawPage) ||
+        Number(rawPage) > ADMIN_RETURN_MAX_PAGE
+    ) {
+        res.status(400).json({ message: "Số trang vận đơn trả hàng không hợp lệ." });
+        return;
+    }
+
+    try {
+        const { returns, pagination } = await listAdminOrderReturns("transport", Number(rawPage));
+        const warehouse = getReturnWarehouseContact();
+        const shipments = returns.map((row) => {
+            const isInbound = row.status === "awaiting_return" || row.status === "in_transit";
+            const direction = isInbound
+                ? "return_pickup"
+                : row.status === "refunded" ? "return_to_shop" : "return_to_buyer";
+            const shipment = row.shipments.find((entry) => entry.direction === direction);
+            const origin = shipment?.pickupAddress
+                ? { address: shipment.pickupAddress, name: shipment.pickupContactName, phone: shipment.pickupContactPhone }
+                : null;
+            const action = isInbound
+                ? row.status === "awaiting_return" && row.handoverMethod === "pickup" ? "pickup" : "receive"
+                : shipment?.status === "in_transit" ? "forward/deliver" : "forward/start";
+
+            return {
+                orderId: row.order.id,
+                orderCode: row.order.orderCode,
+                shopName: row.order.shop.name,
+                direction,
+                action,
+                trackingCode: shipment?.trackingCode ?? null,
+                pickedUpAt: shipment?.pickedUpAt ?? null,
+                dropOff: isInbound && row.handoverMethod === "drop_off",
+                origin: isInbound ? origin : origin ?? warehouse,
+                destination: isInbound ? warehouse : row.forwardRecipient,
+            };
+        });
+        res.json({ shipments, pagination });
     } catch (error) {
         respondReturnError(res, error);
     }

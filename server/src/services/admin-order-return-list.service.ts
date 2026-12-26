@@ -4,7 +4,7 @@ import { getForwardDirection, getForwardRecipient } from "./order-return.service
 
 export type AdminReturnQueue =
     | "requested" | "awaiting_return" | "in_transit"
-    | "received" | "forward" | "all";
+    | "received" | "forward" | "all" | "transport";
 
 const PAGE_SIZE = 20;
 export const ADMIN_RETURN_MAX_PAGE = 1000;
@@ -15,7 +15,31 @@ export async function listAdminOrderReturns(
 ) {
     let where: Prisma.OrderReturnWhereInput = {};
 
-    if (queue === "forward") {
+    if (queue === "transport") {
+        where = {
+            OR: [
+                {
+                    status: "awaiting_return",
+                    handoverDueAt: { gt: new Date() },
+                    shipments: { some: { direction: "return_pickup", status: "created", carrier: "SIMULATED" } },
+                },
+                {
+                    status: "in_transit",
+                    shipments: { some: { direction: "return_pickup", status: "in_transit", carrier: "SIMULATED" } },
+                },
+                {
+                    inspectedAt: { not: null },
+                    status: "refunded",
+                    shipments: { none: { direction: "return_to_shop", status: { notIn: ["created", "in_transit"] } } },
+                },
+                {
+                    inspectedAt: { not: null },
+                    status: "rejected",
+                    shipments: { none: { direction: "return_to_buyer", status: { notIn: ["created", "in_transit"] } } },
+                },
+            ],
+        };
+    } else if (queue === "forward") {
         where = {
             inspectedAt: { not: null },
             OR: [

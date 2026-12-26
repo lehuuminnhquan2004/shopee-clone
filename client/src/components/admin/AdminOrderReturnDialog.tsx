@@ -20,7 +20,6 @@ export default function AdminOrderReturnDialog({
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [decision, setDecision] = useState<PendingDecision | null>(null);
     const [reason, setReason] = useState("");
-    const [now, setNow] = useState(() => Date.now());
 
     useEffect(() => {
         const dialog = dialogRef.current;
@@ -42,23 +41,6 @@ export default function AdminOrderReturnDialog({
                 : null;
 
     const outbound = row.shipments.find((s) => s.direction === forwardDirection);
-    const hasWarehouseContact = Boolean(
-        outbound?.pickupAddress &&
-        outbound.pickupContactName &&
-        outbound.pickupContactPhone,
-    );
-
-    const canHandOver =
-        row.handoverDueAt !== null &&
-        now < new Date(row.handoverDueAt).getTime();
-
-    useEffect(() => {
-        if (row.status !== "awaiting_return" || !canHandOver) return;
-
-        const timer = window.setInterval(() => setNow(Date.now()), 1000);
-        return () => window.clearInterval(timer);
-    }, [row.status, canHandOver]);
-
     const needsReason = decision === "reject" || decision === "inspect_fail";
 
     async function confirmDecision() {
@@ -152,6 +134,7 @@ export default function AdminOrderReturnDialog({
                         <>
                             <p>Mã vận đơn: {outbound.trackingCode}</p>
                             {outbound.pickupAddress && <p>Điểm lấy hàng: {outbound.pickupAddress}</p>}
+                            <p>{outbound.status === "delivered" ? "Đã giao" : outbound.status === "in_transit" ? "Đang giao" : "Chờ vận chuyển"}</p>
                         </>
                     ) : (
                         <p>Chưa chuẩn bị vận đơn.</p>
@@ -172,41 +155,17 @@ export default function AdminOrderReturnDialog({
                         </>
                     )}
 
-                    {row.status === "awaiting_return" && canHandOver && inbound?.status === "created" && (
-                        <>
-                            {row.handoverMethod === "pickup" &&
-                                actionButton("Đã lấy hàng từ người mua", { path: "pickup" })}
-                            {row.handoverMethod === "drop_off" &&
-                                actionButton("Kho đã nhận trực tiếp", { path: "receive" })}
-                        </>
-                    )}
-
-                    {row.status === "in_transit" && inbound?.status === "in_transit" &&
-                        actionButton("Kho đã nhận hàng", { path: "receive" })}
-
                     {row.status === "received" && inbound?.status === "delivered" && (
                         <>
                             <button type="button" disabled={busy} onClick={() => setDecision("inspect_pass")}>
-                                Kiểm tra đạt
+                                Chấp nhận hoàn tiền
                             </button>
                             <button type="button" disabled={busy} onClick={() => setDecision("inspect_fail")}>
-                                Kiểm tra không đạt
+                                Từ chối hoàn tiền
                             </button>
                         </>
                     )}
 
-                    {forwardDirection && (
-                        <>
-                            {(!outbound || (outbound.status === "created" && !hasWarehouseContact)) &&
-                                actionButton("Chuẩn bị gửi từ kho", { path: "forward/prepare" })}
-
-                            {outbound?.status === "created" && hasWarehouseContact &&
-                                actionButton("Đã lấy hàng từ kho", { path: "forward/pickup" })}
-
-                            {outbound?.status === "in_transit" &&
-                                actionButton("Đã giao thành công", { path: "forward/deliver" })}
-                        </>
-                    )}
                 </div>
             ) : (
                 <form onSubmit={(event) => {

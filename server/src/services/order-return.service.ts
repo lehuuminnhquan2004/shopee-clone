@@ -601,17 +601,7 @@ export async function inspectOrderReturn(
         const now = new Date();
 
         if (!inspection.passed) {
-            const shipment = await tx.shipment.create({
-                data: {
-                    returnId: request.id,
-                    direction: "return_to_buyer",
-                    trackingCode: `RB-${randomUUID().replaceAll("-", "").toUpperCase()}`,
-                    carrier: "SIMULATED",
-                    handoverMethod: "pickup",
-                    status: "created",
-                },
-                select: { id: true, trackingCode: true, status: true },
-            });
+            const shipment = await startWarehouseShipment(tx, request.id, "return_to_buyer", now);
 
             await tx.orderReturn.update({
                 where: { id: request.id },
@@ -632,8 +622,9 @@ export async function inspectOrderReturn(
                 inspectedAt: now.toISOString(),
                 rejectReason: inspection.reason,
                 shipment: {
-                    ...shipment,
                     id: shipment.id.toString(),
+                    trackingCode: shipment.trackingCode,
+                    status: shipment.status,
                 },
                 reused: false,
             };
@@ -652,6 +643,14 @@ export async function inspectOrderReturn(
                 "Đơn hàng chưa đủ điều kiện hoàn tiền.",
             );
         }
+
+        if (!getForwardRecipient(order, "return_to_shop")) {
+            throw new OrderReturnError(
+                409, "SHOP_RETURN_ADDRESS_MISSING", "Vận đơn giao đi chưa có đủ địa chỉ nhận hàng của shop.",
+            );
+        }
+
+        await startWarehouseShipment(tx, request.id, "return_to_shop", now);
 
         await tx.buyerWallet.upsert({
             where: { userId },
@@ -737,8 +736,49 @@ export function getForwardRecipient(
 }
 
 
-//service cho chuẩn bị, lấy hàng và giao thành công
-type ForwardAction = "prepare" | "pickup" | "deliver";
+export function getReturnWarehouseContact() {
+    const address = process.env.RETURN_WAREHOUSE_ADDRESS?.trim();
+    const name = process.env.RETURN_WAREHOUSE_CONTACT_NAME?.trim();
+    const phone = process.env.RETURN_WAREHOUSE_CONTACT_PHONE?.trim();
+    return address && name && phone ? { address, name, phone } : null;
+}
+
+async function startWarehouseShipment(
+    tx: Prisma.TransactionClient,
+    returnId: bigint,
+    direction: ForwardDirection,
+    now: Date,
+) {
+    const warehouse = getReturnWarehouseContact();
+    if (!warehouse) {
+        throw new OrderReturnError(
+            409, "WAREHOUSE_CONTACT_MISSING", "Chưa cấu hình đủ thông tin kho gửi hàng.",
+        );
+    }
+
+    const departure = {
+        status: "in_transit" as const,
+        pickedUpAt: now,
+        pickupAddress: warehouse.address,
+        pickupContactName: warehouse.name,
+        pickupContactPhone: warehouse.phone,
+    };
+
+    return tx.shipment.upsert({
+        where: { returnId_direction: { returnId, direction } },
+        create: {
+            returnId,
+            direction,
+            carrier: "SIMULATED",
+            trackingCode: `RF-${randomUUID().replaceAll("-", "").toUpperCase()}`,
+            handoverMethod: "pickup",
+            ...departure,
+        },
+        update: departure,
+    });
+}
+
+type ForwardAction = "start" | "deliver";
 
 export async function processReturnForward(
     orderId: bigint,
@@ -802,109 +842,34 @@ export async function processReturnForward(
             };
         }
 
-        const hasWarehouseContact = Boolean(
-            existing?.pickupAddress &&
-            existing.pickupContactName &&
-            existing.pickupContactPhone
-        );
-
-        if (action === "prepare") {
-            if (
-                existing &&
-                hasWarehouseContact &&
-                ["created", "in_transit", "delivered"].includes(existing.status)
-            ) {
+        if (action === "start") {
+            if (existing?.status === "in_transit" || existing?.status === "delivered") {
                 return response(existing, true);
             }
 
-            if (existing && existing.status !== "created") {
+            if (existing && (existing.status !== "created" || existing.pickedUpAt || existing.deliveredAt)) {
                 throw new OrderReturnError(
-                    409,
-                    "RETURN_FORWARD_CONFLICT",
-                    "Vận đơn hiện không thể chuẩn bị lại.",
+                    409, "RETURN_FORWARD_CONFLICT", "Vận đơn hiện không thể bắt đầu giao.",
                 );
             }
 
-            const warehouse = {
-                pickupAddress: process.env.RETURN_WAREHOUSE_ADDRESS?.trim(),
-                pickupContactName: process.env.RETURN_WAREHOUSE_CONTACT_NAME?.trim(),
-                pickupContactPhone: process.env.RETURN_WAREHOUSE_CONTACT_PHONE?.trim(),
-            };
-
-            if (
-                !warehouse.pickupAddress ||
-                !warehouse.pickupContactName ||
-                !warehouse.pickupContactPhone
-            ) {
-                throw new OrderReturnError(
-                    409,
-                    "WAREHOUSE_CONTACT_MISSING",
-                    "Chưa cấu hình đủ thông tin kho gửi hàng.",
-                );
-            }
-
-            const shipment = existing
-                ? await tx.shipment.update({
-                    where: { id: existing.id },
-                    data: warehouse,
-                })
-                : await tx.shipment.create({
-                    data: {
-                        returnId: request.id,
-                        direction,
-                        trackingCode: `RF-${randomUUID().replaceAll("-", "").toUpperCase()}`,
-                        carrier: "SIMULATED",
-                        handoverMethod: "pickup",
-                        status: "created",
-                        ...warehouse,
-                    },
-                });
-
+            const shipment = await startWarehouseShipment(tx, request.id, direction, new Date());
             return response(shipment, false);
         }
 
-        if (!existing || !hasWarehouseContact) {
-            throw new OrderReturnError(
-                409,
-                "RETURN_FORWARD_NOT_PREPARED",
-                "Hãy chuẩn bị vận đơn trước khi xác nhận vận chuyển.",
-            );
+        if (existing?.status === "delivered" && existing.deliveredAt) {
+            return response(existing, true);
         }
 
-        const isPickup = action === "pickup";
-
-        const reused = isPickup
-            ? existing.pickedUpAt !== null &&
-                (existing.status === "in_transit" || existing.status === "delivered")
-            : existing.status === "delivered" && existing.deliveredAt !== null;
-
-        if (reused) return response(existing, true);
-
-        const canPickup =
-            existing.status === "created" &&
-            existing.pickedUpAt === null &&
-            existing.deliveredAt === null;
-
-        const canDeliver =
-            existing.status === "in_transit" &&
-            existing.pickedUpAt !== null &&
-            existing.deliveredAt === null;
-
-        if (isPickup ? !canPickup : !canDeliver) {
+        if (!existing || existing.status !== "in_transit" || !existing.pickedUpAt || existing.deliveredAt) {
             throw new OrderReturnError(
-                409,
-                "RETURN_FORWARD_CONFLICT",
-                "Trạng thái vận đơn chưa phù hợp với thao tác này.",
+                409, "RETURN_FORWARD_CONFLICT", "Chỉ có thể xác nhận giao vận đơn đang vận chuyển.",
             );
         }
-
-        const now = new Date();
 
         const shipment = await tx.shipment.update({
             where: { id: existing.id },
-            data: isPickup
-                ? { status: "in_transit", pickedUpAt: now }
-                : { status: "delivered", deliveredAt: now },
+            data: { status: "delivered", deliveredAt: new Date() },
         });
 
         return response(shipment, false);

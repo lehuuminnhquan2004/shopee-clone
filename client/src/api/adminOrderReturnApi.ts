@@ -18,8 +18,7 @@ export async function getAdminOrderReturns(
 }
 
 export type AdminReturnAction =
-    | { path: "approve" | "pickup" | "receive" }
-    | { path: "forward/prepare" | "forward/pickup" | "forward/deliver" }
+    | { path: "approve" }
     | { path: "reject"; body: { reason: string } }
     | { path: "inspect"; body: { passed: true } | { passed: false; reason: string } };
 

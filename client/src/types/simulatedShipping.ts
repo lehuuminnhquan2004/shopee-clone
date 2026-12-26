@@ -108,3 +108,25 @@ export type DeliverShipmentResponse = {
         deliveredAt: string | null;
     };
 };
+
+export type ReturnShipmentAction = "pickup" | "receive" | "forward/start" | "forward/deliver";
+
+export type ShipmentContact = { address: string; name: string | null; phone: string | null };
+
+export type SimulatedReturnShipment = {
+    orderId: string;
+    orderCode: string;
+    shopName: string;
+    direction: "return_pickup" | "return_to_shop" | "return_to_buyer";
+    action: ReturnShipmentAction;
+    trackingCode: string | null;
+    pickedUpAt: string | null;
+    dropOff: boolean;
+    origin: ShipmentContact | null;
+    destination: ShipmentContact | null;
+};
+
+export type GetSimulatedReturnShipmentsResponse = {
+    shipments: SimulatedReturnShipment[];
+    pagination: { page: number; hasNextPage: boolean };
+};

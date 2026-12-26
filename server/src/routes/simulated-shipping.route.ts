@@ -1,3 +1,5 @@
+import { deliverReturnFromWarehouse, getSimulatedReturnShipments, pickupReturnShipment, receiveReturnShipment, startReturnFromWarehouse } from "../controllers/order-return.controller.js";
+import { validateConfirmReceivedOrderId } from "../middlewares/validateConfirmReceivedOrderId.js";
 import { Router } from "express";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { requireAdmin } from "../middlewares/requireAdmin.js";
@@ -19,3 +21,10 @@ simulatedShippingRouter.patch("/shipments/:shipmentId/deliver",
     deliverSimulatedShipment,
     uploadDeliveryProofError,
 );
+
+
+simulatedShippingRouter.get("/return-shipments", getSimulatedReturnShipments);
+simulatedShippingRouter.patch("/orders/:orderId/return/pickup", validateConfirmReceivedOrderId, pickupReturnShipment);
+simulatedShippingRouter.patch("/orders/:orderId/return/receive", validateConfirmReceivedOrderId, receiveReturnShipment);
+simulatedShippingRouter.patch("/orders/:orderId/return/forward/start", validateConfirmReceivedOrderId, startReturnFromWarehouse);
+simulatedShippingRouter.patch("/orders/:orderId/return/forward/deliver", validateConfirmReceivedOrderId, deliverReturnFromWarehouse);

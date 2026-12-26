@@ -1,12 +1,16 @@
 import { useState, type ReactNode } from "react";
-import type { PendingShipment, ShippingShipment } from "../../types/simulatedShipping";
+import type { PendingShipment, ShipmentContact, ShippingShipment } from "../../types/simulatedShipping";
 import "./ShipmentCard.css";
 
-type ShipmentCardProps = {
-    shipment: PendingShipment | ShippingShipment;
+type ShipmentCardLayoutProps = {
+    trackingCode: string | null;
+    badge: string;
     timestamp: string | null;
     timestampLabel: string;
-    statusLabel?: string;
+    originLabel: string;
+    origin: ShipmentContact | null;
+    destination: ShipmentContact | null;
+    orderLabel: string;
     children: ReactNode;
 };
 
@@ -16,18 +20,22 @@ const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",
 });
 
-export default function ShipmentCard({
-    shipment,
+export function ShipmentCardLayout({
+    trackingCode,
+    badge,
     timestamp,
     timestampLabel,
-    statusLabel,
+    originLabel,
+    origin,
+    destination,
+    orderLabel,
     children,
-}: ShipmentCardProps) {
+}: ShipmentCardLayoutProps) {
     const [copyMessage, setCopyMessage] = useState("");
-    const { trackingCode, order } = shipment;
-    const isPickup = shipment.handoverMethod === "pickup";
 
     async function handleCopy() {
+        if (!trackingCode) return;
+
         try {
             await navigator.clipboard.writeText(trackingCode);
             setCopyMessage("Đã sao chép mã vận đơn.");
@@ -40,16 +48,18 @@ export default function ShipmentCard({
         <article className="simulated-shipping-card">
             <header className="simulated-shipping-card__header">
                 <div className="simulated-shipping-card__identity">
-                    <h2>{trackingCode}</h2>
-                    <button
-                        type="button"
-                        className="simulated-shipping-card__copy"
-                        aria-label={`Sao chép mã vận đơn ${trackingCode}`}
-                        onClick={handleCopy}
-                    >
-                        Sao chép
-                    </button>
-                    <span className="simulated-shipping-card__badge">Giao đi</span>
+                    <h2>{trackingCode ?? "Chưa có mã vận đơn"}</h2>
+                    {trackingCode && (
+                        <button
+                            type="button"
+                            className="simulated-shipping-card__copy"
+                            aria-label={`Sao chép mã vận đơn ${trackingCode}`}
+                            onClick={handleCopy}
+                        >
+                            Sao chép
+                        </button>
+                    )}
+                    <span className="simulated-shipping-card__badge">{badge}</span>
                 </div>
                 {timestamp && (
                     <time dateTime={timestamp}>
@@ -60,33 +70,66 @@ export default function ShipmentCard({
             </header>
 
             <div className="simulated-shipping-card__route">
-                <dl>
-                    <dt>{isPickup ? "Lấy hàng" : "Bàn giao tại bưu cục"}</dt>
-                    <dd>
-                        <strong>
-                            {(isPickup && shipment.pickupContactName) || order.shop.name}
-                            {isPickup && shipment.pickupContactPhone && ` · ${shipment.pickupContactPhone}`}
-                        </strong>
-                        {isPickup && <span>{shipment.pickupAddress ?? "Chưa có địa chỉ lấy hàng"}</span>}
-                    </dd>
-                </dl>
+                <ShipmentStop label={originLabel} contact={origin} />
                 <span className="simulated-shipping-card__arrow" aria-hidden="true">→</span>
-                <dl>
-                    <dt>Giao đến</dt>
-                    <dd>
-                        <strong>{order.receiverName} · {order.receiverPhone}</strong>
-                        <span>{order.shippingAddress}</span>
-                    </dd>
-                </dl>
+                <ShipmentStop label="Giao đến" contact={destination} />
             </div>
 
             <footer className="simulated-shipping-card__footer">
-                <p>
-                    Đơn {order.orderCode} · {order.shop.name} · {isPickup ? "Đến lấy tại shop" : "Shop gửi tại bưu cục"}
-                    {statusLabel && ` · ${statusLabel}`}
-                </p>
+                <p>{orderLabel}</p>
                 {children}
             </footer>
         </article>
+    );
+}
+
+function ShipmentStop({ label, contact }: { label: string; contact: ShipmentContact | null }) {
+    return (
+        <dl>
+            <dt>{label}</dt>
+            <dd>
+                {contact ? (
+                    <>
+                        <strong>{[contact.name, contact.phone].filter(Boolean).join(" · ")}</strong>
+                        <span>{contact.address}</span>
+                    </>
+                ) : "Chưa có thông tin"}
+            </dd>
+        </dl>
+    );
+}
+
+type ShipmentCardProps = {
+    shipment: PendingShipment | ShippingShipment;
+    timestamp: string | null;
+    timestampLabel: string;
+    statusLabel?: string;
+    children: ReactNode;
+};
+
+export default function ShipmentCard({
+    shipment, timestamp, timestampLabel, statusLabel, children,
+}: ShipmentCardProps) {
+    const { order } = shipment;
+    const isPickup = shipment.handoverMethod === "pickup";
+    const methodLabel = isPickup ? "Đến lấy tại shop" : "Shop gửi tại bưu cục";
+
+    return (
+        <ShipmentCardLayout
+            trackingCode={shipment.trackingCode}
+            badge="Giao đi"
+            timestamp={timestamp}
+            timestampLabel={timestampLabel}
+            originLabel={isPickup ? "Lấy hàng" : "Bàn giao tại bưu cục"}
+            origin={{
+                name: (isPickup && shipment.pickupContactName) || order.shop.name,
+                phone: isPickup ? shipment.pickupContactPhone : null,
+                address: isPickup ? shipment.pickupAddress ?? "Chưa có địa chỉ lấy hàng" : "",
+            }}
+            destination={{ name: order.receiverName, phone: order.receiverPhone, address: order.shippingAddress }}
+            orderLabel={[`Đơn ${order.orderCode}`, order.shop.name, methodLabel, statusLabel].filter(Boolean).join(" · ")}
+        >
+            {children}
+        </ShipmentCardLayout>
     );
 }

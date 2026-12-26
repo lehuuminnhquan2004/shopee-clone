@@ -3,6 +3,8 @@ import type {
     DeliverShipmentResponse,
     GetPendingShipmentsResponse,
     GetShippingShipmentsResponse,
+    GetSimulatedReturnShipmentsResponse,
+    ReturnShipmentAction,
     PendingShipmentsQuery,
     PickupShipmentResponse,
     ShippingShipmentsQuery,
@@ -71,4 +73,17 @@ export async function deliverSimulatedShipment(
     );
 
     return data;
+}
+export async function getSimulatedReturnShipments(page: number, signal?: AbortSignal) {
+    const { data } = await api.get<GetSimulatedReturnShipmentsResponse>(
+        "/api/simulated-shipping/return-shipments",
+        { params: { page }, signal, timeout: 10000 },
+    );
+    return data;
+}
+
+export async function updateSimulatedReturnShipment(orderId: string, action: ReturnShipmentAction) {
+    await api.patch(`/api/simulated-shipping/orders/${encodeURIComponent(orderId)}/return/${action}`, undefined, {
+        timeout: 20000,
+    });
 }
