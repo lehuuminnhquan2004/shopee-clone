@@ -21,6 +21,7 @@ export default function AdminLayout() {
                         <NavLink to="/admin/products/review">Duyệt sản phẩm</NavLink>
                         <NavLink to="/admin/simulated-shipping">Vận chuyển giả lập</NavLink>
                         <NavLink to="/admin/order-returns">Trả hàng / Hoàn tiền</NavLink>
+                        <NavLink to="/admin/platform-wallet">Ví sàn</NavLink>
                     </nav>
                 </aside>
                 <div className="admin-layout__content">

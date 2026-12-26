@@ -14,13 +14,14 @@ const transactionDateFormatter = new Intl.DateTimeFormat("vi-VN", {
 
 type WalletHistory = {
     total: number;
-    entries: { id: string; orderCode: string; amount: string; createdAt: string }[];
+    entries: { id: string; orderCode: string; amount: string; createdAt: string; details?: string }[];
     pagination: { page: number; totalPages: number };
 };
 
 type WalletOverviewProps = {
     pathname: string;
     title: string;
+    balanceLabel?: string;
     historyTitle: string;
     countLabel: string;
     entryLabel: string;
@@ -30,7 +31,8 @@ type WalletOverviewProps = {
 };
 
 export default function WalletOverview({
-    pathname, title, historyTitle, countLabel, entryLabel, emptyMessage, getBalance, getHistory,
+    pathname, title, balanceLabel = "Số dư khả dụng", historyTitle,
+    countLabel, entryLabel, emptyMessage, getBalance, getHistory,
 }: WalletOverviewProps) {
     const [searchParams] = useSearchParams();
     const rawPage = searchParams.get("page") ?? "1";
@@ -54,13 +56,13 @@ export default function WalletOverview({
                 if (!controller.signal.aborted) setBalanceResult(data);
             } catch (error) {
                 if (controller.signal.aborted) return;
-                setBalanceResult({ error: getApiErrorMessage(error, "Không thể tải số dư ví") });
+                setBalanceResult({ error: getApiErrorMessage(error, `Không thể tải ${balanceLabel.toLowerCase()}`) });
             }
         }
 
         void loadBalance();
         return () => controller.abort();
-    }, [getBalance]);
+    }, [balanceLabel, getBalance]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -92,9 +94,9 @@ export default function WalletOverview({
 
             <div className="wallet-page__summary">
                 <div>
-                    <span>Số dư khả dụng</span>
+                    <span>{balanceLabel}</span>
                     {balanceResult === null ? (
-                        <span role="status">Đang tải số dư…</span>
+                        <span role="status">Đang tải…</span>
                     ) : "error" in balanceResult ? (
                         <span role="alert">{balanceResult.error}</span>
                     ) : (
@@ -130,6 +132,7 @@ export default function WalletOverview({
                                                 <span title={entry.orderCode}>
                                                     Đơn {entry.orderCode}
                                                 </span>
+                                                {entry.details && ` · ${entry.details}`}
                                                 {" · "}
                                                 <time dateTime={entry.createdAt}>
                                                     {transactionDateFormatter.format(new Date(entry.createdAt))}

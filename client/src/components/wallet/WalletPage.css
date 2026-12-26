@@ -3,7 +3,8 @@
     color: #202938;
 }
 
-.seller-wallet-page .wallet-page {
+.seller-wallet-page .wallet-page,
+.admin-layout__content > .wallet-page {
     padding: 0;
 }
 

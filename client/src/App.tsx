@@ -30,6 +30,7 @@ import AdminProductReviewPage from './pages/Admin/AdminProductReviewPage'
 import AdminLayout from './components/admin/AdminLayout'
 import SearchResultsPage from './pages/SearchResultsPage'
 import AdminOrderReturnsPage from './pages/Admin/AdminOrderReturnsPage'
+import AdminPlatformWalletPage from './pages/Admin/AdminPlatformWalletPage'
 
 function App() {
 
@@ -87,6 +88,7 @@ function App() {
               <Route path="simulated-shipping" element={<SimulatedShippingPage />} />
               <Route path="products/review" element={<AdminProductReviewPage />} />
               <Route path="order-returns" element={<AdminOrderReturnsPage />} />
+              <Route path="platform-wallet" element={<AdminPlatformWalletPage />} />
             </Route>
           </Route>
           <Route

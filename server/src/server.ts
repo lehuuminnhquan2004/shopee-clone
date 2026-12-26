@@ -18,6 +18,7 @@ import { startAutoCompleteOrdersJob } from "./jobs/auto-complete-orders.job.js";
 import { adminProductReviewRouter } from './routes/admin-product-review.route.js';
 import { productReviewRouter } from './routes/product-review.route.js';
 import { adminOrderReturnRouter } from './routes/admin-order-return.route.js';
+import { adminPlatformWalletRouter } from './routes/admin-platform-wallet.route.js';
 import { startExpireOrderReturnsJob } from './jobs/expire-order-returns.job.js';
 
 const app=express();
@@ -46,6 +47,7 @@ app.use("/api/simulated-shipping", simulatedShippingRouter);
 app.use("/api/orders", orderRouter);
 app.use("/api/admin/products", adminProductReviewRouter);
 app.use("/api/orders", productReviewRouter);
+app.use("/api/admin/platform-wallet", adminPlatformWalletRouter);
 app.use("/api/admin", adminOrderReturnRouter)
 
 app.get('/health/db',async (_req,res)=>{
