@@ -1,3 +1,6 @@
+import type { OrderReturnStatus } from "./orderReturn";
+import type { HandoverMethod, ShipmentStatus } from "./shipment";
+
 export type BuyerOrderStatus =
     | "pending_payment"
     | "pending_confirm"
@@ -28,7 +31,9 @@ export type BuyerOrder = {
         isReviewed: boolean;
         canReview: boolean;
     }[];
-    canCancel:boolean;
+    canCancel: boolean;
+    canRequestReturn: boolean;
+    orderReturn: BuyerOrderReturn | null;
 };
 
 export type BuyerOrdersResponse = {
@@ -41,3 +46,19 @@ export type BuyerOrdersResponse = {
 };
 
 export type BuyerOrderItem = BuyerOrder["items"][number];
+
+export type BuyerOrderReturn = {
+    status: OrderReturnStatus;
+    reason: string;
+    rejectReason: string | null;
+    inspectedAt: string | null;
+    handoverMethod: HandoverMethod | null;
+    handoverDueAt: string | null;
+    receivedAt: string | null;
+    refund: { amount: string; createdAt: string } | null;
+    shipments: {
+        direction: "return_pickup" | "return_to_buyer";
+        status: ShipmentStatus;
+        trackingCode: string;
+    }[];
+};

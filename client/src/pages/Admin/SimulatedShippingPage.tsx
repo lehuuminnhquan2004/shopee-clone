@@ -2,6 +2,7 @@ import { getApiErrorMessage } from "../../lib/api";
 import axios from "axios";
 import { getPendingShipments, getShippingShipments, pickupSimulatedShipment } from "../../api/simulatedShippingApi";
 import { useEffect, useRef, useState } from "react";
+import { FiRefreshCw } from "react-icons/fi";
 import type { GetPendingShipmentsResponse, GetShippingShipmentsResponse, ShippingShipment } from "../../types/simulatedShipping";
 import PendingShipmentCard from "../../components/admin/PendingShipmentCard";
 import ShippingShipmentCard from "../../components/admin/ShippingShipmentCard";
@@ -242,31 +243,33 @@ export default function SimulatedShippingPage() {
                 <p className="simulated-shipping-description">
                     Quản lý vận đơn chờ nhận hàng và đang giao đến người nhận.
                 </p>
-                <div className="simulated-shipping-tabs" role="group" aria-label="Nhóm vận đơn">
-                    <button
-                        type="button"
-                        aria-pressed={tab === "pending"}
-                        disabled={actionsLocked}
-                        onClick={() => handleTabChange("pending")}
-                    >
-                        Chờ nhận hàng
-                    </button>
-                    <button
-                        type="button"
-                        aria-pressed={tab === "shipping"}
-                        disabled={actionsLocked}
-                        onClick={() => handleTabChange("shipping")}
-                    >
-                        Đang giao
-                    </button>
-                </div>
                 <div className="simulated-shipping-toolbar">
+                    <div className="simulated-shipping-tabs" role="group" aria-label="Nhóm vận đơn">
+                        <button
+                            type="button"
+                            aria-pressed={tab === "pending"}
+                            disabled={actionsLocked}
+                            onClick={() => handleTabChange("pending")}
+                        >
+                            Chờ nhận hàng{data?.kind === "pending" && ` (${data.pagination.total})`}
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={tab === "shipping"}
+                            disabled={actionsLocked}
+                            onClick={() => handleTabChange("shipping")}
+                        >
+                            Đang giao{data?.kind === "shipping" && ` (${data.pagination.total})`}
+                        </button>
+                    </div>
                     <button
                         type="button"
+                        className="simulated-shipping-reload"
                         onClick={handleReload}
                         disabled={loading || actionsLocked}
                     >
-                        Tải lại danh sách
+                        <FiRefreshCw aria-hidden="true" />
+                        Tải lại
                     </button>
                 </div>
 
@@ -290,11 +293,6 @@ export default function SimulatedShippingPage() {
                     <p className="simulated-shipping-message simulated-shipping-message--error" role="alert">{error}</p>
                 ) : data ? (
                     <>
-                        <p className="simulated-shipping-count">
-                            Có <strong>{data.pagination.total}</strong>{" "}
-                            vận đơn {data.kind === "pending" ? "chờ nhận hàng" : "đang giao"}.
-                        </p>
-
                         {data.shipments.length === 0 ? (
                             <p className="simulated-shipping-message">
                                 {data.kind === "pending"

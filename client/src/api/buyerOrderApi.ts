@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import type { BuyerOrdersResponse, BuyerOrderStatus } from "../types/buyerOrder";
+import type { HandoverMethod } from "../types/shipment";
 
 export async function getBuyerOrders(page: number, status?: BuyerOrderStatus, signal?: AbortSignal) {
     const { data } = await api.get<BuyerOrdersResponse>("/api/orders", {
@@ -45,5 +46,18 @@ export async function cancelBuyerOrder(
 ): Promise<void> {
     await api.patch(`/api/orders/${encodeURIComponent(orderId)}/cancel`,
         { reason: reason.trim() },
+    );
+}
+
+export async function requestBuyerOrderReturn(
+    orderId: string,
+    input: { reason: string; handoverMethod: HandoverMethod },
+): Promise<void> {
+    await api.post(
+        `/api/orders/${encodeURIComponent(orderId)}/return-request`,
+        {
+            reason: input.reason.trim(),
+            handoverMethod: input.handoverMethod,
+        },
     );
 }

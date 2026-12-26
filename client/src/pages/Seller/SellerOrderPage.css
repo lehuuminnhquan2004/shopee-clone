@@ -1,53 +1,95 @@
 .seller-orders {
     display: grid;
-    gap: 16px;
+    gap: 12px;
     min-width: 0;
+    color: #202938;
+}
+
+.seller-orders__title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.seller-orders__filter-panel {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #e6eaf0;
+    border-radius: 10px;
+    background: #fff;
 }
 
 .seller-orders__filters {
     display: flex;
-    gap: 8px;
     overflow-x: auto;
-    padding-bottom: 8px;
+    scrollbar-width: thin;
 }
 
-.seller-orders__filters button,
-.seller-orders__pagination button {
-    flex-shrink: 0;
-    padding: 10px 16px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
+.seller-orders__filters button {
+    flex: 1 0 auto;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
     background: #fff;
-    color: #333;
+    color: #526173;
     font: inherit;
+    font-size: 14px;
+    white-space: nowrap;
     cursor: pointer;
 }
 
-.seller-orders__filters button:hover,
+.seller-orders__preparation button,
+.seller-orders__pagination button {
+    padding: 8px 12px;
+    border: 1px solid #d6dee8;
+    border-radius: 6px;
+    background: #fff;
+    color: #344155;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.seller-orders__filters button:not(:disabled):hover {
+    background: #f6f9ff;
+    color: #1957b5;
+}
+
+.seller-orders__preparation button:not(:disabled):hover,
 .seller-orders__pagination button:not(:disabled):hover {
-    border-color: #008cff;
-    color: #008cff;
+    border-color: #245cbd;
+    color: #1957b5;
 }
 
 .seller-orders__filters button[aria-pressed="true"] {
-    border-color: #008cff;
-    background: #eef7ff;
-    color: #0073d1;
+    border-bottom-color: #245cbd;
+    color: #1957b5;
+    font-weight: 600;
+}
+
+.seller-orders__preparation button[aria-pressed="true"] {
+    border-color: #b7cff5;
+    background: #eef5ff;
+    color: #1957b5;
 }
 
 .seller-orders__filters button:focus-visible,
+.seller-orders__preparation button:focus-visible,
 .seller-orders__pagination button:focus-visible {
-    outline: 2px solid #008cff;
-    outline-offset: 2px;
+    outline: 2px solid #245cbd;
+    outline-offset: -3px;
 }
 
 .seller-orders__count {
     margin: 0;
+    color: #526173;
+    font-size: 14px;
 }
 
 .seller-orders__list {
     display: grid;
-    gap: 16px;
+    gap: 12px;
 }
 
 .seller-orders__pagination {
@@ -55,7 +97,8 @@
     justify-content: flex-end;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 10px;
+    font-size: 14px;
 }
 
 .seller-orders__pagination button:disabled {
@@ -64,12 +107,63 @@
     cursor: not-allowed;
 }
 
-.seller-orders__filters button:disabled {
+.seller-orders__filters button:disabled,
+.seller-orders__preparation button:disabled {
     cursor: not-allowed;
 }
 
 .seller-orders__preparation {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid #eee;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid #edf0f4;
+}
+
+@media (max-width: 700px) {
+    .seller-layout:has(.seller-orders) .seller-header {
+        gap: 12px;
+        padding-inline: 12px;
+    }
+
+    .seller-layout:has(.seller-orders) .seller-header__brand {
+        gap: 8px;
+        font-size: 16px;
+    }
+
+    .seller-layout__body:has(.seller-orders) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .seller-layout__body:has(.seller-orders) .seller-sidebar {
+        position: static;
+        height: auto;
+        padding: 6px 12px;
+        border-right: 0;
+        border-bottom: 1px solid #e8e8e8;
+    }
+
+    .seller-layout__body:has(.seller-orders) .seller-sidebar nav,
+    .seller-layout__body:has(.seller-orders) .seller-sidebar__group {
+        display: flex;
+        gap: 4px;
+    }
+
+    .seller-layout__body:has(.seller-orders) .seller-sidebar nav {
+        overflow-x: auto;
+        scrollbar-width: thin;
+        white-space: nowrap;
+    }
+
+    .seller-layout__body:has(.seller-orders) .seller-sidebar__group {
+        margin-top: 0;
+    }
+
+    .seller-layout__body:has(.seller-orders) .seller-sidebar__group h2 {
+        display: none;
+    }
+
+    .seller-content:has(> .seller-orders) {
+        padding: 12px;
+    }
 }

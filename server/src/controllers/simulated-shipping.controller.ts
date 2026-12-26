@@ -64,6 +64,9 @@ export async function getPendingShipments(
                                 id: true,
                                 orderCode: true,
                                 status: true,
+                                receiverName: true,
+                                receiverPhone: true,
+                                shippingAddress: true,
                                 shop: {
                                     select: {
                                         id: true,
@@ -101,6 +104,9 @@ export async function getPendingShipments(
                         id: order.id.toString(),
                         orderCode: order.orderCode,
                         status: order.status,
+                        receiverName: order.receiverName,
+                        receiverPhone: order.receiverPhone,
+                        shippingAddress: order.shippingAddress,
                         shop: {
                             id: order.shop.id.toString(),
                             name: order.shop.name,
@@ -330,6 +336,9 @@ export async function getShippingShipments(
                         carrier: true,
                         status: true,
                         handoverMethod: true,
+                        pickupAddress: true,
+                        pickupContactName: true,
+                        pickupContactPhone: true,
                         pickedUpAt: true,
                         order: {
                             select: {
@@ -367,6 +376,9 @@ export async function getShippingShipments(
                     carrier: shipment.carrier,
                     status: shipment.status,
                     handoverMethod: shipment.handoverMethod,
+                    pickupAddress: shipment.pickupAddress,
+                    pickupContactName: shipment.pickupContactName,
+                    pickupContactPhone: shipment.pickupContactPhone,
                     pickedUpAt:
                         shipment.pickedUpAt?.toISOString() ?? null,
                     order: {

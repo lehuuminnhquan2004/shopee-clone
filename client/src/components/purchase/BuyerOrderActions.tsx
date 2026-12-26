@@ -7,24 +7,38 @@ type Props = {
     confirming: boolean;  // đơn NÀY đang xử lý
     onConfirmReceived: (orderId: string) => void;
     onBuyAgain: (order: BuyerOrder) => void;
-    onCancelOrder:(order: BuyerOrder) => void;
+    onCancelOrder: (order: BuyerOrder) => void;
+    onRequestReturn: (order: BuyerOrder) => void
 };
 
 export default function BuyerOrderActions({
-    order, busy, confirming, onConfirmReceived, onBuyAgain,onCancelOrder,
+    order, busy, confirming, onConfirmReceived, onBuyAgain, onCancelOrder, onRequestReturn,
 }: Props) {
     switch (order.status) {
         case "delivered":
             return (
-                <button
-                    type="button"
-                    className="purchase-order__action purchase-order__action--primary"
-                    disabled={busy}
-                    aria-busy={confirming}
-                    onClick={() => onConfirmReceived(order.id)}
-                >
-                    {confirming ? "Đang xác nhận..." : "Đã nhận hàng"}
-                </button>
+                <>
+                    <button
+                        type="button"
+                        className="purchase-order__action purchase-order__action--primary"
+                        disabled={busy}
+                        aria-busy={confirming}
+                        onClick={() => onConfirmReceived(order.id)}
+                    >
+                        {confirming ? "Đang xác nhận..." : "Đã nhận hàng"}
+                    </button>
+                    {order.canRequestReturn && (
+                        <button
+                            type="button"
+                            className="purchase-order__action"
+                            disabled={busy}
+                            onClick={() => onRequestReturn(order)}
+                        >
+                            Trả hàng / Hoàn tiền
+                        </button>
+                    )}
+                </>
+
             );
 
         case "cancelled":
@@ -32,7 +46,7 @@ export default function BuyerOrderActions({
             return (
                 <button
                     type="button"
-                    className="purchase-order__action purchase-order__action--buy-again"
+                    className="purchase-order__action purchase-order__action--primary"
                     disabled={busy}
                     onClick={() => onBuyAgain(order)}
                 >

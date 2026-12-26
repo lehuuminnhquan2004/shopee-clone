@@ -1,5 +1,5 @@
 import type { PendingShipment } from "../../types/simulatedShipping";
-import "./ShipmentCard.css";
+import ShipmentCard from "./ShipmentCard";
 
 type PendingShipmentCardProps = {
     shipment: PendingShipment;
@@ -15,53 +15,17 @@ export default function PendingShipmentCard({
     onPickup,
 }: PendingShipmentCardProps) {
     return (
-        <article className="simulated-shipping-card">
-            <h2>{shipment.trackingCode}</h2>
-            <dl>
-                <dt>Mã đơn hàng</dt>
-                <dd>{shipment.order.orderCode}</dd>
-
-                <dt>Shop</dt>
-                <dd>{shipment.order.shop.name}</dd>
-
-                <dt>Cách bàn giao</dt>
-                <dd>
-                    {shipment.handoverMethod === "pickup"
-                        ? "Đến lấy tại shop"
-                        : "Shop gửi tại bưu cục"}
-                </dd>
-
-                <dt>Thời gian chuẩn bị xong</dt>
-                <dd>
-                    <time dateTime={shipment.createdAt}>
-                        {new Date(shipment.createdAt).toLocaleString("vi-VN")}
-                    </time>
-                </dd>
-
-                {shipment.handoverMethod === "pickup" && (
-                    <>
-                        <dt>Người bàn giao</dt>
-                        <dd>{shipment.pickupContactName ?? "Chưa có thông tin"}</dd>
-
-                        <dt>Số điện thoại</dt>
-                        <dd>{shipment.pickupContactPhone ?? "Chưa có thông tin"}</dd>
-
-                        <dt>Địa chỉ lấy hàng</dt>
-                        <dd>{shipment.pickupAddress ?? "Chưa có thông tin"}</dd>
-                    </>
-                )}
-            </dl>
-            <div className="simulated-shipping-card__actions">
-                <button
-                    type="button"
-                    className="simulated-shipping-card__pickup"
-                    disabled={actionsDisabled || receiving}
-                    onClick={() => onPickup(shipment.id)}
-                    aria-label={`Xác nhận đã nhận hàng cho vận đơn ${shipment.trackingCode}`}
-                >
-                    {receiving ? "Đang xác nhận..." : "Đã nhận hàng"}
-                </button>
-            </div>
-        </article>
+        <ShipmentCard shipment={shipment} timestamp={shipment.createdAt} timestampLabel="Chuẩn bị lúc">
+            <button
+                type="button"
+                className="simulated-shipping-card__action"
+                disabled={actionsDisabled || receiving}
+                aria-busy={receiving}
+                onClick={() => onPickup(shipment.id)}
+                aria-label={`Xác nhận đã nhận hàng cho vận đơn ${shipment.trackingCode}`}
+            >
+                {receiving ? "Đang xác nhận..." : "Đã nhận hàng"}
+            </button>
+        </ShipmentCard>
     );
 }

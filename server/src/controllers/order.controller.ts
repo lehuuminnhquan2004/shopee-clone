@@ -12,6 +12,7 @@ const BUYER_ORDER_FILTERS = [
     "shipping",
     "delivered",
     "completed",
+    "return_refund",
     "cancelled"
 ] as const;
 

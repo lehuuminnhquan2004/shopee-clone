@@ -29,17 +29,10 @@ export default function SellerOrderCard({
     onPrepare,
 }: SellerOrderCardProps) {
     return (
-        <article
-            className="seller-panel seller-order"
-        >
+        <article className="seller-order" aria-label={`Đơn ${order.orderCode}`}>
             <header className="seller-order__header">
-                <div>
-                    <h2>Đơn {order.orderCode}</h2>
-
-                    <p>
-                        Người nhận: {order.receiverName}
-                    </p>
-
+                <div className="seller-order__recipient">
+                    <h2>Người nhận: {order.receiverName}</h2>
                     <time dateTime={order.createdAt}>
                         {dateFormatter.format(
                             new Date(order.createdAt),
@@ -47,7 +40,7 @@ export default function SellerOrderCard({
                     </time>
                 </div>
 
-                <span className="seller-order__status">
+                <span className="seller-order__status" data-status={order.status}>
                     {statusLabel}
                 </span>
             </header>
@@ -98,53 +91,49 @@ export default function SellerOrderCard({
             </ul>
 
             <footer className="seller-order__footer">
-                <span>Tổng thanh toán</span>
+                <p className="seller-order__code">Mã đơn {order.orderCode}</p>
+                <div className="seller-order__summary">
+                    <div className="seller-order__total">
+                        <span>Tổng thanh toán</span>
+                        <strong>{formatVnd(order.totalAmount)}</strong>
+                    </div>
 
-                <strong>
-                    {formatVnd(order.totalAmount)}
-                </strong>
+                    {order.status === "pending_confirm" && (
+                        <div className="seller-order__actions">
+                            <button
+                                type="button"
+                                className="seller-order__confirm"
+                                onClick={() => onConfirm(order.id)}
+                                disabled={actionsDisabled || !shopActive}
+                                aria-busy={confirming}
+                            >
+                                {confirming ? "Đang xác nhận..." : "Xác nhận đơn"}
+                            </button>
+
+                            {!shopActive && (
+                                <span>Shop hiện không được phép xác nhận đơn.</span>
+                            )}
+                        </div>
+                    )}
+
+                    {order.status === "to_ship" && order.shipment === null && (
+                        <div className="seller-order__actions">
+                            <button
+                                type="button"
+                                className="seller-order__confirm"
+                                disabled={actionsDisabled || !shopActive}
+                                onClick={() => onPrepare(order.id)}
+                            >
+                                Chuẩn bị hàng xong
+                            </button>
+
+                            {!shopActive && (
+                                <span>Shop hiện không được phép chuẩn bị đơn.</span>
+                            )}
+                        </div>
+                    )}
+                </div>
             </footer>
-            {order.status === "pending_confirm" && (
-                <div className="seller-order__actions">
-                    <button
-                        type="button"
-                        className="seller-order__confirm"
-                        onClick={() => onConfirm(order.id)}
-                        disabled={
-                            actionsDisabled ||
-                            !shopActive
-                        }
-                        aria-busy={confirming}
-                    >
-                        {confirming
-                            ? "Đang xác nhận..."
-                            : "Xác nhận đơn"}
-                    </button>
-
-                    {!shopActive && (
-                        <span>Shop hiện không được phép xác nhận đơn.</span>
-                    )}
-                </div>
-            )}
-            {order.status === "to_ship" && order.shipment === null && (
-                <div className="seller-order__actions">
-                    <button
-                        type="button"
-                        className="seller-order__confirm"
-                        disabled={
-                            actionsDisabled ||
-                            !shopActive
-                        }
-                        onClick={() => onPrepare(order.id)}
-                    >
-                        Chuẩn bị hàng xong
-                    </button>
-
-                    {!shopActive && (
-                        <span>Shop hiện không được phép chuẩn bị đơn.</span>
-                    )}
-                </div>
-            )}
         </article>
     );
 }

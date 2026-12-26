@@ -291,9 +291,9 @@ export default function SellerOrdersPage() {
 
     return (
         <section className="seller-orders">
-            <div className="seller-panel">
-                <h1>Quản lý đơn hàng</h1>
+            <h1 className="seller-orders__title">Quản lý đơn hàng</h1>
 
+            <div className="seller-orders__filter-panel">
                 <div
                     className="seller-orders__filters"
                     role="group"
@@ -322,7 +322,7 @@ export default function SellerOrdersPage() {
                 </div>
                 {status === "to_ship" && (
                     <div
-                        className="seller-orders__filters seller-orders__preparation"
+                        className="seller-orders__preparation"
                         role="group"
                         aria-label="Lọc theo tiến độ chuẩn bị hàng"
                     >

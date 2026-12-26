@@ -12,16 +12,14 @@ type Props = {
     onBuyAgain: (order: BuyerOrder) => void;
     onReviewItem: (item: BuyerOrderItem) => void;
     onCancelOrder: (order: BuyerOrder) => void;
+    onRequestReturn: (order: BuyerOrder) => void;
 };
 
 export default function BuyerOrderCard({ order, onReviewItem, ...actionProps }: Props) {
     return (
-        <article className="purchase-order" key={order.id}>
+        <article className="purchase-order">
             <header className="purchase-order__header">
-                <div>
-                    <h2>{order.shopName}</h2>
-                    <p>Mã đơn {order.orderCode}</p>
-                </div>
+                <h2>{order.shopName}</h2>
                 <p className="purchase-order__status" data-status={order.status}>
                     {STATUS_LABELS[order.status]}
                 </p>
@@ -44,38 +42,45 @@ export default function BuyerOrderCard({ order, onReviewItem, ...actionProps }: 
                         )}
                         <div className="purchase-order__item-details">
                             <strong>{item.productName}</strong>
-                            {item.modelName && <p>Phân loại: {item.modelName}</p>}
-                            <p>Số lượng: {item.quantity}</p>
+                            <p>
+                                {item.modelName && `Phân loại: ${item.modelName} · `}
+                                Số lượng: {item.quantity}
+                            </p>
                             {order.status === "completed" && item.isReviewed && (
-                                <p>Đã đánh giá</p>
+                                <p className="purchase-order__reviewed">
+                                    <span aria-hidden="true">★</span> Đã đánh giá
+                                </p>
+                            )}
+                            {item.canReview && (
+                                <button
+                                    type="button"
+                                    className="purchase-order__action purchase-order__review-action"
+                                    disabled={actionProps.busy}
+                                    onClick={() => onReviewItem(item)}
+                                >
+                                    Đánh giá
+                                </button>
                             )}
                         </div>
                         <strong className="purchase-order__unit-price">
                             {formatVnd(item.unitPrice)}
                         </strong>
-                        {item.canReview && (
-                            <button
-                                type="button"
-                                className="purchase-order__action purchase-order__review-action"
-                                disabled={actionProps.busy}
-                                onClick={() => onReviewItem(item)}
-                            >
-                                Đánh giá
-                            </button>
-                        )}
                     </li>
                 ))}
             </ul>
 
-            <p className="purchase-order__total">
-                Thành tiền{" "}
-                <strong>
-                    {formatVnd(order.totalAmount)}
-                </strong>
-            </p>
-            <div className="purchase-order__actions">
-                <BuyerOrderActions order={order} {...actionProps} />
-            </div>
+            <footer className="purchase-order__footer">
+                <div className="purchase-order__checkout">
+                    <p className="purchase-order__total">
+                        Thành tiền
+                        <strong>{formatVnd(order.totalAmount)}</strong>
+                    </p>
+                    <div className="purchase-order__actions">
+                        <BuyerOrderActions order={order} {...actionProps} />
+                    </div>
+                </div>
+                <p className="purchase-order__code">Mã đơn {order.orderCode}</p>
+            </footer>
         </article>
     );
 }

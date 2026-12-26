@@ -1,5 +1,6 @@
 import { OrderStatus } from "../generated/prisma/enums.js";
 import { prisma } from "../lib/prisma.js";
+import { AUTO_COMPLETE_AFTER_MS } from "./order-completion.service.js";
 
 type ListBuyerOrdersInput = {
     userId: bigint;
@@ -17,7 +18,11 @@ export async function listBuyerOrders({
     const rows = await prisma.order.findMany({
         where: {
             userId,
-            ...(status === undefined ? {} : { status }),
+            ...(status === "return_refund"
+                ? { orderReturn: { isNot: null } }
+                : status === undefined
+                    ? {}
+                    : { status }),
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * limit,
@@ -51,9 +56,32 @@ export async function listBuyerOrders({
                     productId: true,
                 },
             },
-            
+            settlement: { select: { id: true } },
+            orderReturn: {
+                select: {
+                    status: true,
+                    reason: true,
+                    rejectReason: true,
+                    inspectedAt: true,
+                    handoverMethod: true,
+                    handoverDueAt: true,
+                    receivedAt: true,
+                    refund: { select: { amount: true, createdAt: true } },
+                    shipments: {
+                        where: {
+                            direction: { in: ["return_pickup", "return_to_buyer"] },
+                        },
+                        select: {
+                            direction: true,
+                            status: true,
+                            trackingCode: true,
+                        },
+                    },
+                },
+            },
         },
     });
+    const now = Date.now()
 
     return {
         orders: rows.slice(0, limit).map((order) => ({
@@ -83,6 +111,27 @@ export async function listBuyerOrders({
                 order.checkout.paymentMethod === "cod" &&
                 order.checkout.paymentStatus === "unpaid" &&
                 order.paidAt === null,
+            canRequestReturn:
+                order.status === "delivered" &&
+                order.deliveredAt !== null &&
+                now - order.deliveredAt.getTime() < AUTO_COMPLETE_AFTER_MS &&
+                order.paidAt !== null &&
+                order.checkout.paymentMethod === "cod" &&
+                order.totalAmount > 0n &&
+                order.settlement === null &&
+                order.orderReturn === null,
+
+            orderReturn: order.orderReturn
+                ? {
+                    ...order.orderReturn,
+                    refund: order.orderReturn.refund
+                        ? {
+                            amount: order.orderReturn.refund.amount.toString(),
+                            createdAt: order.orderReturn.refund.createdAt.toISOString(),
+                        }
+                        : null,
+                }
+                : null,
 
         })),
         pagination: {
@@ -92,3 +141,4 @@ export async function listBuyerOrders({
         },
     };
 }
+

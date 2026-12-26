@@ -3,8 +3,6 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
-    padding: 0 16px 14px;
-    background: #fafafa;
 }
 
 /* Các đơn chưa có nút thao tác sẽ không bị dư khoảng trống. */
@@ -13,10 +11,10 @@
 }
 
 .purchase-order__action {
-    min-height: 40px;
-    padding: 8px 16px;
-    border: 1px solid #e0e0e0;
-    border-radius: 3px;
+    min-height: 38px;
+    padding: 7px 14px;
+    border: 1px solid #dce2ea;
+    border-radius: 7px;
     background: #ffffff;
     color: #333;
     font: inherit;
@@ -30,7 +28,6 @@
     color: #2352a8;
 }
 
-/* Nút chính: Đã nhận hàng. */
 .purchase-order__action--primary {
     border-color: #2452c5;
     background: #245fc5;
@@ -40,18 +37,6 @@
 .purchase-order__action--primary:hover:not(:disabled) {
     border-color: #2452c5;
     background: #2452c5;
-    color: #fff;
-}
-
-/* Nút mua lại */
-.purchase-order__action--buy-again {
-    border-color: #2452c5;
-    background: #245fc5;
-    color: #fff;
-}
-.purchase-order__action--buy-again:hover:not(:disabled) {
-    border-color: #2978ff;
-    background: #178fff;
     color: #fff;
 }
 
@@ -78,14 +63,15 @@
 }
 
 @media (max-width: 480px) {
-    .purchase-order__action {
+    .product-review-dialog__actions .purchase-order__action {
         width: 100%;
     }
 }
 
 .purchase-order__review-action {
-    grid-column: 2 / -1;
-    justify-self: end;
-    width: auto;
-    border-color: #2d84ee;
+    justify-self: start;
+    min-height: 30px;
+    margin-top: 3px;
+    padding: 3px 10px;
+    font-size: 13px;
 }

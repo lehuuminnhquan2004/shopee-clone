@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {confirmReceivedOrder, getBuyerOrders } from "../../../api/buyerOrderApi";
+import { confirmReceivedOrder, getBuyerOrders } from "../../../api/buyerOrderApi";
 import type {
     BuyerOrder,
     BuyerOrderItem,
@@ -13,6 +13,7 @@ import { addCartItem } from "../../../api/cartApi";
 import ProductReviewDialog from "../../purchase/ProductReviewDialog";
 import CartToast from "../../CartToast";
 import CancelOrderDialog from "../../purchase/CancelOrderDialog";
+import BuyerReturnRequestDialog from "../../purchase/BuyerReturnRequestDialog";
 
 type LoadResult =
     | { page: number; filter: OrderFilter; data: BuyerOrdersResponse }
@@ -26,6 +27,7 @@ const ORDER_TABS = [
     { value: "delivered", label: "Đã giao" },
     { value: "completed", label: "Hoàn thành" },
     { value: "cancelled", label: "Đã hủy" },
+    { value: "return_refund", label: "Trả hàng / Hoàn tiền" },
 ] as const satisfies readonly {
     value: BuyerOrderStatus | "all";
     label: string;
@@ -41,6 +43,8 @@ export default function PurchasePage() {
     const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const busyRef = useRef(false);
+    const filtersRef = useRef<HTMLDivElement>(null);
+    const activeFilterRef = useRef<HTMLButtonElement>(null);
 
     const [filter, setFilter] = useState<OrderFilter>("all");
 
@@ -49,6 +53,7 @@ export default function PurchasePage() {
 
     const [reviewingItem, setReviewingItem] = useState<BuyerOrderItem | null>(null);
     const [cancelTarget, setCancelTarget] = useState<BuyerOrder | null>(null);
+    const [returnTarget, setReturnTarget] = useState<BuyerOrder | null>(null);
     const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
 
     const closeToast = useCallback(() => {
@@ -87,6 +92,21 @@ export default function PurchasePage() {
 
         return () => controller.abort();
     }, [page, filter, reloadKey]);
+
+    useEffect(() => {
+        const filters = filtersRef.current;
+        const activeFilter = activeFilterRef.current;
+        if (!filters || !activeFilter) return;
+
+        const viewport = filters.getBoundingClientRect();
+        const tab = activeFilter.getBoundingClientRect();
+
+        if (tab.left < viewport.left) {
+            filters.scrollLeft += tab.left - viewport.left;
+        } else if (tab.right > viewport.right) {
+            filters.scrollLeft += tab.right - viewport.right;
+        }
+    }, [filter]);
 
     const currentResult = result?.page === page && result.filter === filter ? result : null;
 
@@ -179,10 +199,11 @@ export default function PurchasePage() {
                 </p>
             )}
 
-            <div className="purchase-page__filters" role="group" aria-label="Lọc đơn theo trạng thái">
+            <div ref={filtersRef} className="purchase-page__filters" role="group" aria-label="Lọc đơn theo trạng thái">
                 {ORDER_TABS.map(({ value, label }) => (
                     <button
                         key={value}
+                        ref={filter === value ? activeFilterRef : undefined}
                         type="button"
                         aria-pressed={filter === value}
                         onClick={() => {
@@ -218,26 +239,28 @@ export default function PurchasePage() {
                             onBuyAgain={handleBuyAgain}
                             onReviewItem={setReviewingItem}
                             onCancelOrder={setCancelTarget}
+                            onRequestReturn={setReturnTarget}
                         />
                     ))}
-
-                    <nav className="purchase-page__pagination" aria-label="Phân trang đơn mua">
-                        <button
-                            type="button"
-                            disabled={page === 1}
-                            onClick={() => setPage(page - 1)}
-                        >
-                            Trang trước
-                        </button>
-                        <span> Trang {page} </span>
-                        <button
-                            type="button"
-                            disabled={!currentResult.data.pagination.hasNextPage}
-                            onClick={() => setPage(page + 1)}
-                        >
-                            Trang sau
-                        </button>
-                    </nav>
+                    {currentResult.data.orders.length != 0 &&
+                        <nav className="purchase-page__pagination" aria-label="Phân trang đơn mua">
+                            <button
+                                type="button"
+                                disabled={page === 1}
+                                onClick={() => setPage(page - 1)}
+                            >
+                                Trang trước
+                            </button>
+                            <span> Trang {page} </span>
+                            <button
+                                type="button"
+                                disabled={!currentResult.data.pagination.hasNextPage}
+                                onClick={() => setPage(page + 1)}
+                            >
+                                Trang sau
+                            </button>
+                        </nav>
+                    }
                 </>
             )}
 
@@ -263,6 +286,22 @@ export default function PurchasePage() {
                     onSaved={() => {
                         setCancelTarget(null);
                         showSuccessToast("Hủy đơn hàng thành công")
+                        setResult(null);
+                        setReloadKey((key) => key + 1);
+                    }}
+                />
+            )}
+
+            {returnTarget && (
+                <BuyerReturnRequestDialog
+                    key={returnTarget.id}
+                    order={returnTarget}
+                    onClose={() => setReturnTarget(null)}
+                    onSaved={() => {
+                        setReturnTarget(null);
+                        showSuccessToast("Đã gửi yêu cầu trả hàng");
+                        setFilter("return_refund");
+                        setPage(1);
                         setResult(null);
                         setReloadKey((key) => key + 1);
                     }}

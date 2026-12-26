@@ -13,6 +13,9 @@ export type PendingShipment = ShipmentSummary & {
         id: string;
         orderCode: string;
         status: "to_ship";
+        receiverName: string;
+        receiverPhone: string;
+        shippingAddress: string;
         shop: {
             id: string;
             name: string;
@@ -58,6 +61,9 @@ export type ShippingShipment = {
     carrier: string;
     status: "picked_up" | "in_transit";
     handoverMethod: HandoverMethod;
+    pickupAddress: string | null;
+    pickupContactName: string | null;
+    pickupContactPhone: string | null;
     pickedUpAt: string | null;
     order: {
         id: string;
