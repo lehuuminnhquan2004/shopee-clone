@@ -18,3 +18,21 @@ export type UserProfile = User & {
 export type MeResponse = {
     user: UserProfile;
 };
+
+export type MyWalletResponse = {
+    balance: string;
+};
+
+export type MyWalletRefundsReponse={
+    totalRefunds: number;
+    refunds: {
+        id: string;
+        amount: string;
+        createdAt: string;
+        orderCode: string;
+    }[];
+    pagination: {
+        page: number;
+        totalPages: number;
+    };
+}

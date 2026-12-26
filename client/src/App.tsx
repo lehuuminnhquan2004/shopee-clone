@@ -21,6 +21,7 @@ import SellerOrdersPage from './pages/Seller/SellerOrdersPage'
 import RequireAdmin from './auth/RequireAdmin'
 import SimulatedShippingPage from './pages/Admin/SimulatedShippingPage'
 import PurchasePage from './components/UserLayout/PurchasePage/PurchasePage'
+import WalletPage from './components/UserLayout/WalletPage/WalletPage'
 import SellerCreateProductPage from './pages/Seller/SellerCreateProductPage'
 import SellerDraftsPage from './pages/Seller/SellerDraftsPage'
 import SellerEditDraftPage from './pages/Seller/SellerEditDraftPage'
@@ -54,6 +55,7 @@ function App() {
               <Route path="profile" element={<ProfilePage />} />
               <Route path="address" element={<AddressPage />} />
               <Route path="purchase" element={<PurchasePage />} />
+              <Route path="wallet" element={<WalletPage />} />
             </Route>
             <Route path="/checkout" element={<CheckoutPage key={search} />} />
             <Route path="/cart" element={<CartPage />} />

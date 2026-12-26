@@ -295,3 +295,85 @@ export async function updateProfile(
         });
     }
 }
+
+const REFUND_PAGE_SIZE = 10;
+
+export async function getMyWallet(req: Request, res: Response): Promise<void> {
+    const userId = req.authUser?.id;
+
+    if (userId === undefined) {
+        res.status(401).json({ message: "Vui lòng đăng nhập" });
+        return;
+    }
+
+    try {
+        const wallet = await prisma.buyerWallet.findUnique({
+            where: { userId },
+            select: { balance: true },
+        });
+
+        res.json({ balance: (wallet?.balance ?? 0n).toString() });
+    } catch (error) {
+        console.error("Lấy số dư ví thất bại:", error);
+        res.status(500).json({ message: "Không thể tải số dư ví" });
+    }
+}
+
+export async function getMyWalletRefunds(req: Request, res: Response): Promise<void> {
+    const userId = req.authUser?.id;
+
+    if (userId === undefined) {
+        res.status(401).json({ message: "Vui lòng đăng nhập" });
+        return;
+    }
+
+    const rawPage = req.query.page ?? "1";
+
+    if (typeof rawPage !== "string" || !/^[1-9]\d{0,8}$/.test(rawPage)) {
+        res.status(400).json({ message: "Số trang không hợp lệ" });
+        return;
+    }
+
+    const requestedPage = Number(rawPage);
+
+    try {
+        const result = await prisma.$transaction(async (tx) => {
+            const totalRefunds = await tx.buyerWalletRefund.count({ where: { userId } });
+            const totalPages = Math.ceil(totalRefunds / REFUND_PAGE_SIZE);
+            const page = Math.min(requestedPage, Math.max(1, totalPages));
+
+            const refunds = await tx.buyerWalletRefund.findMany({
+                where: { userId },
+                orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+                skip: (page - 1) * REFUND_PAGE_SIZE,
+                take: REFUND_PAGE_SIZE,
+                select: {
+                    id: true,
+                    amount: true,
+                    createdAt: true,
+                    orderReturn: {
+                        select: { order: { select: { orderCode: true } } },
+                    },
+                },
+            });
+
+            return {
+                totalRefunds,
+                refunds: refunds.map((refund) => ({
+                    id: refund.id.toString(),
+                    amount: refund.amount.toString(),
+                    createdAt: refund.createdAt.toISOString(),
+                    orderCode: refund.orderReturn.order.orderCode,
+                })),
+                pagination: { page, totalPages },
+            };
+        }, {
+            isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        });
+
+        res.json(result);
+    } catch (error) {
+        console.error("Lấy lịch sử hoàn tiền thất bại:", error);
+        res.status(500).json({ message: "Không thể tải lịch sử hoàn tiền" });
+    }
+}

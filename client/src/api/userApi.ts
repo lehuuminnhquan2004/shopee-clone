@@ -1,5 +1,5 @@
 import { api } from "../lib/api";
-import type { Gender, MeResponse, UserProfile } from "../types/user";
+import type { Gender, MeResponse, MyWalletRefundsReponse, MyWalletResponse, UserProfile } from "../types/user";
 type UploadAvatarResponse = {
     avatarUrl: string | null;
 };
@@ -28,5 +28,24 @@ export async function uploadAvatar(file:File):Promise<UploadAvatarResponse>{
 }
 export async function updateProfile(payload: UpdateProfilePayload,): Promise<UpdateProfileResponse> {
     const { data } = await api.patch<UpdateProfileResponse>("/api/users/me",payload,);
+    return data;
+}
+
+export async function getMyWalletRefunds(page: number, signal?: AbortSignal) {
+    const { data } = await api.get<MyWalletRefundsReponse>("/api/users/me/wallet/refunds", {
+        params: { page },
+        signal,
+        timeout: 10000,
+    });
+
+    return data;
+}
+
+export async function getMyWallet(signal?: AbortSignal) {
+    const { data } = await api.get<MyWalletResponse>("/api/users/me/wallet", {
+        signal,
+        timeout: 10000,
+    });
+
     return data;
 }

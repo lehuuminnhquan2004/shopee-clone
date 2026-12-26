@@ -10,7 +10,7 @@ type MenuItem = {
 
 const ACCOUNT_ITEMS: MenuItem[] = [
     { label: "Hồ sơ", to: "/account/profile" },
-    { label: "Ngân hàng", to: "/account/bank" },
+    { label: "Ví của tôi", to: "/account/wallet" },
     { label: "Địa chỉ", to: "/account/address" },
     { label: "Đổi mật khẩu", to: "/account/password" },
 ]
