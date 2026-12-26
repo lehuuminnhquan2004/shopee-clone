@@ -125,3 +125,51 @@
     color: #666;
     font-size: 13px;
 }
+
+@media (max-width: 700px) {
+    .seller-layout:has(:is(.seller-orders, .seller-wallet-page)) .seller-header {
+        gap: 12px;
+        padding-inline: 12px;
+    }
+
+    .seller-layout:has(:is(.seller-orders, .seller-wallet-page)) .seller-header__brand {
+        gap: 8px;
+        font-size: 16px;
+    }
+
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar {
+        position: static;
+        height: auto;
+        padding: 6px 12px;
+        border-right: 0;
+        border-bottom: 1px solid #e8e8e8;
+    }
+
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar nav,
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar__group {
+        display: flex;
+        gap: 4px;
+    }
+
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar nav {
+        overflow-x: auto;
+        scrollbar-width: thin;
+        white-space: nowrap;
+    }
+
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar__group {
+        margin-top: 0;
+    }
+
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar__group h2 {
+        display: none;
+    }
+
+    .seller-content:has(> :is(.seller-orders, .seller-wallet-page)) {
+        padding: 12px;
+    }
+}

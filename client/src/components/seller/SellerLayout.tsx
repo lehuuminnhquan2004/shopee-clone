@@ -101,6 +101,12 @@ export default function SellerLayout() {
                             >
                                 Tất cả đơn hàng
                             </NavLink>
+                            <NavLink
+                                to="/seller/wallet"
+                                className="seller-sidebar__link"
+                            >
+                                Ví của shop
+                            </NavLink>
                         </div>
                         <div className="seller-sidebar__group">
                             <h2>Quản lý sản phẩm</h2>

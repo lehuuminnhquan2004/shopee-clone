@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { confirmSellerOrder, getMyShop, getSellerOrders } from "../controllers/seller-shop.controller.js";
+import { getSellerWallet, getSellerWalletSettlements } from "../controllers/seller-wallet.controller.js";
 import { prepareSellerOrder } from "../controllers/seller-shipment.controller.js";
 import { requireActiveOwnedShop } from "../middlewares/requireActiveOwnedShop.js";
 import { productImageUploader, uploadProductImageError } from "../middlewares/uploadProductImage.js";
@@ -14,6 +15,8 @@ export const sellerRouter = Router();
 sellerRouter.use(requireAuth);
 
 sellerRouter.get("/shop", getMyShop);
+sellerRouter.get("/wallet", getSellerWallet);
+sellerRouter.get("/wallet/settlements", getSellerWalletSettlements);
 sellerRouter.get("/orders", getSellerOrders);
 sellerRouter.patch("/orders/:orderId/confirm",confirmSellerOrder);
 sellerRouter.post("/orders/:orderId/shipment",prepareSellerOrder);

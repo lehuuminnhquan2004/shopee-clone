@@ -18,6 +18,7 @@ import AddressPage from './components/UserLayout/AddressPage/AddressPage'
 import CheckoutPage from './pages/CheckoutPage'
 import SellerLayout from './components/seller/SellerLayout'
 import SellerOrdersPage from './pages/Seller/SellerOrdersPage'
+import SellerWalletPage from './pages/Seller/SellerWalletPage'
 import RequireAdmin from './auth/RequireAdmin'
 import SimulatedShippingPage from './pages/Admin/SimulatedShippingPage'
 import PurchasePage from './components/UserLayout/PurchasePage/PurchasePage'
@@ -73,6 +74,7 @@ function App() {
               />
 
               <Route path="orders" element={<SellerOrdersPage />} />
+              <Route path="wallet" element={<SellerWalletPage />} />
               <Route path="products/new" element={<SellerCreateProductPage />} />
               <Route path="products/drafts" element={<SellerDraftsPage />} />
               <Route path="products/drafts/:productId/edit" element={<SellerEditDraftPage />} />

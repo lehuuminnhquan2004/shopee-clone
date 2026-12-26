@@ -3,6 +3,10 @@
     color: #202938;
 }
 
+.seller-wallet-page .wallet-page {
+    padding: 0;
+}
+
 .wallet-page h1 {
     margin: 0 0 14px;
     font-size: 22px;
@@ -61,7 +65,7 @@
     list-style: none;
 }
 
-.wallet-page__refund {
+.wallet-page__entry {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr) auto;
     align-items: center;
@@ -103,7 +107,7 @@
         text-align: left;
     }
 
-    .wallet-page__refund {
+    .wallet-page__entry {
         grid-template-columns: 40px minmax(0, 1fr);
         gap: 4px 10px;
     }
