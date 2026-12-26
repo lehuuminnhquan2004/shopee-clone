@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import {
+    confirmReturnHandover,
     decideOrderReturn,
     OrderReturnError,
     requestOrderReturn,
@@ -81,6 +82,22 @@ export async function rejectReturnRequest(req: Request, res: Response) {
             }
         );
         res.json(result);
+    } catch (error) {
+        respondReturnError(res, error);
+    }
+}
+
+export async function pickupReturnShipment(_req: Request, res: Response) {
+    try {
+        res.json(await confirmReturnHandover(res.locals.orderId, "pickup"));
+    } catch (error) {
+        respondReturnError(res, error);
+    }
+}
+
+export async function receiveReturnShipment(_req: Request, res: Response) {
+    try {
+        res.json(await confirmReturnHandover(res.locals.orderId, "receive"));
     } catch (error) {
         respondReturnError(res, error);
     }

@@ -228,3 +228,166 @@ export async function decideOrderReturn(orderId: bigint, decision: ReturnDecisio
     }, { isolationLevel: "ReadCommitted" });
 }
 
+type ReturnHandoverAction = "pickup" | "receive";
+
+export async function confirmReturnHandover(
+    orderId: bigint,
+    action: ReturnHandoverAction,
+) {
+    return prisma.$transaction(async (tx) => {
+        const order = await lockReturnOrder(tx, orderId)
+        const request = order.orderReturn
+
+        if (!request) {
+            throw new OrderReturnError(
+                404,
+                "RETURN_REQUEST_NOT_FOUND",
+                "Không tìm thấy yêu cầu trả hàng.",
+            );
+        }
+
+        if (request.status === "cancelled") {
+            throw new OrderReturnError(
+                409,
+                "RETURN_HANDOVER_EXPIRED",
+                "Yêu cầu trả hàng đã bị hủy do quá hạn bàn giao.",
+            );
+        }
+
+        if (order.status !== "return_refund" || order.settlement !== null) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_HANDOVER_CONFLICT",
+                "Đơn hàng hiện không thể xác nhận bàn giao.",
+            );
+        }
+
+        const shipment = await tx.shipment.findUnique({
+            where: {
+                returnId_direction: {
+                    returnId: request.id,
+                    direction: "return_pickup",
+                },
+            },
+            select: {
+                id: true,
+                trackingCode: true,
+                status: true,
+                handoverMethod: true,
+                pickedUpAt: true,
+                deliveredAt: true,
+            },
+        });
+
+        if (
+            !shipment ||
+            request.handoverMethod === null ||
+            request.handoverMethod !== shipment.handoverMethod
+        ) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_SHIPMENT_INCONSISTENT",
+                "Vận đơn trả hàng thiếu hoặc không khớp phương thức bàn giao.",
+            );
+        }
+
+        const isPickup = action === "pickup";
+        const isCarrier = shipment.handoverMethod === "pickup";
+
+        if (isPickup && !isCarrier) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_HANDOVER_METHOD_MISMATCH",
+                "Đơn này cần được người mua mang trực tiếp đến kho.",
+            );
+        }
+        // Gửi lại cùng thao tác thì trả dữ liệu đã lưu.
+        const reused = isPickup
+            ? request.handedOverAt !== null &&
+            shipment.pickedUpAt !== null &&
+            ["in_transit", "received", "refunded"].includes(request.status)
+            : request.receivedAt !== null &&
+            shipment.deliveredAt !== null &&
+            ["received", "refunded"].includes(request.status);
+
+        if (reused) {
+            return {
+                returnId: request.id.toString(),
+                status: request.status,
+                trackingCode: shipment.trackingCode,
+                handedOverAt: request.handedOverAt?.toISOString() ?? null,
+                receivedAt: request.receivedAt?.toISOString() ?? null,
+                reused: true,
+            };
+        }
+
+        // Kiểm tra trạng thái trong orderRetrun và shipment có hợp lệ với luồng hành động không
+        const isFirstHandover = isPickup || !isCarrier;
+        const expectedReturnStatus = isFirstHandover
+            ? "awaiting_return"
+            : "in_transit";
+        const expectedShipmentStatus = isFirstHandover
+            ? "created"
+            : "in_transit";
+
+        if (
+            request.status !== expectedReturnStatus ||
+            shipment.status !== expectedShipmentStatus ||
+            (!isFirstHandover &&
+                (request.handedOverAt === null || shipment.pickedUpAt === null))
+        ) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_HANDOVER_CONFLICT",
+                "Trạng thái yêu cầu hoặc vận đơn không phù hợp.",
+            );
+        }
+
+        const now = new Date();
+
+        if (isFirstHandover) {
+            if (request.handoverDueAt === null) {
+                throw new OrderReturnError(
+                    409,
+                    "RETURN_HANDOVER_DEADLINE_MISSING",
+                    "Yêu cầu chưa có hạn bàn giao.",
+                );
+            }
+
+            if (now.getTime() >= request.handoverDueAt.getTime()) {
+                throw new OrderReturnError(
+                    409,
+                    "RETURN_HANDOVER_EXPIRED",
+                    "Đã quá hạn 5 ngày để bàn giao hàng trả.",
+                );
+            }
+        }
+
+        await tx.shipment.update({
+            where: { id: shipment.id },
+            data: isPickup
+                ? { status: "in_transit", pickedUpAt: now }
+                : { status: "delivered", deliveredAt: now },
+        });
+
+        const updated = await tx.orderReturn.update({
+            where: { id: request.id },
+            data: isPickup
+                ? { status: "in_transit", handedOverAt: now }
+                : {
+                    status: "received",
+                    receivedAt: now,
+                    ...(!isCarrier ? { handedOverAt: now } : {}),
+                },
+        });
+
+        return {
+            returnId: updated.id.toString(),
+            status: updated.status,
+            trackingCode: shipment.trackingCode,
+            handedOverAt: updated.handedOverAt?.toISOString() ?? null,
+            receivedAt: updated.receivedAt?.toISOString() ?? null,
+            reused: false,
+        };
+    }, { isolationLevel: "ReadCommitted" });
+}
