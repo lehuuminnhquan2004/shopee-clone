@@ -469,3 +469,207 @@ export async function expireOrderReturn(orderId: bigint): Promise<boolean> {
         return true;
     }, { isolationLevel: "ReadCommitted" });
 }
+
+//Từ chối hoặc chấp nhận hoàn tiền cho đơn
+type ReturnInspection =
+    | { passed: true }
+    | { passed: false; reason: string };
+
+export async function inspectOrderReturn(
+    orderId: bigint,
+    inspection: ReturnInspection,
+) {
+    return prisma.$transaction(async (tx) => {
+        const order = await lockReturnOrder(tx, orderId);
+        const request = order.orderReturn;
+
+        if (!request) {
+            throw new OrderReturnError(
+                404,
+                "RETURN_REQUEST_NOT_FOUND",
+                "Không tìm thấy yêu cầu trả hàng.",
+            );
+        }
+
+        // Xử lý lần gọi lại trước khi kiểm tra điều kiện ghi mới.
+        if (request.inspectedAt !== null) {
+            const inspectedAt = request.inspectedAt.toISOString();
+
+            if (inspection.passed && request.status === "refunded") {
+                const refund = request.refund;
+
+                if (
+                    !refund ||
+                    refund.userId !== order.userId ||
+                    refund.amount !== order.totalAmount
+                ) {
+                    throw new OrderReturnError(
+                        409,
+                        "REFUND_INCONSISTENT",
+                        "Dữ liệu hoàn tiền cần được kiểm tra.",
+                    );
+                }
+
+                return {
+                    status: request.status,
+                    inspectedAt,
+                    refund: {
+                        id: refund.id.toString(),
+                        amount: refund.amount.toString(),
+                    },
+                    reused: true,
+                };
+            }
+
+            if (!inspection.passed && request.status === "rejected") {
+                const shipment = await tx.shipment.findUnique({
+                    where: {
+                        returnId_direction: {
+                            returnId: request.id,
+                            direction: "return_to_buyer",
+                        },
+                    },
+                    select: { id: true, trackingCode: true, status: true },
+                });
+
+                if (!shipment || request.refund !== null || !request.rejectReason) {
+                    throw new OrderReturnError(
+                        409,
+                        "RETURN_INSPECTION_INCONSISTENT",
+                        "Dữ liệu gửi lại hàng cần được kiểm tra.",
+                    );
+                }
+
+                return {
+                    status: request.status,
+                    inspectedAt,
+                    rejectReason: request.rejectReason,
+                    shipment: {
+                        ...shipment,
+                        id: shipment.id.toString(),
+                    },
+                    reused: true,
+                };
+            }
+
+            throw new OrderReturnError(
+                409,
+                "RETURN_ALREADY_INSPECTED",
+                "Yêu cầu đã có kết quả kiểm tra.",
+            );
+        }
+
+        if (
+            order.status !== "return_refund" ||
+            request.status !== "received" ||
+            request.receivedAt === null ||
+            order.settlement !== null ||
+            request.refund !== null
+        ) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_INSPECTION_CONFLICT",
+                "Đơn hàng chưa đủ điều kiện kiểm tra tại kho.",
+            );
+        }
+
+        const inbound = await tx.shipment.findUnique({
+            where: {
+                returnId_direction: {
+                    returnId: request.id,
+                    direction: "return_pickup",
+                },
+            },
+            select: { status: true, deliveredAt: true },
+        });
+
+        if (!inbound || inbound.status !== "delivered" || inbound.deliveredAt === null) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_SHIPMENT_NOT_RECEIVED",
+                "Kho chưa xác nhận nhận vận đơn trả hàng.",
+            );
+        }
+
+        const now = new Date();
+
+        if (!inspection.passed) {
+            const shipment = await tx.shipment.create({
+                data: {
+                    returnId: request.id,
+                    direction: "return_to_buyer",
+                    trackingCode: `RB-${randomUUID().replaceAll("-", "").toUpperCase()}`,
+                    carrier: "SIMULATED",
+                    handoverMethod: "pickup",
+                    status: "created",
+                },
+                select: { id: true, trackingCode: true, status: true },
+            });
+
+            await tx.orderReturn.update({
+                where: { id: request.id },
+                data: {
+                    status: "rejected",
+                    rejectReason: inspection.reason,
+                    inspectedAt: now,
+                },
+            });
+
+            await tx.order.update({
+                where: { id: order.id },
+                data: { status: "delivered" },
+            });
+
+            return {
+                status: "rejected" as const,
+                inspectedAt: now.toISOString(),
+                rejectReason: inspection.reason,
+                shipment: {
+                    ...shipment,
+                    id: shipment.id.toString(),
+                },
+                reused: false,
+            };
+        }
+
+        const { userId, totalAmount: amount } = order;
+
+        if (
+            order.paidAt === null ||
+            order.checkout.paymentMethod !== "cod" ||
+            amount <= 0n
+        ) {
+            throw new OrderReturnError(
+                409,
+                "ORDER_REFUND_CONFLICT",
+                "Đơn hàng chưa đủ điều kiện hoàn tiền.",
+            );
+        }
+
+        await tx.buyerWallet.upsert({
+            where: { userId },
+            create: { userId, balance: amount },
+            update: { balance: { increment: amount } },
+        });
+
+        const refund = await tx.buyerWalletRefund.create({
+            data: { returnId: request.id, userId, amount },
+            select: { id: true, amount: true },
+        });
+
+        await tx.orderReturn.update({
+            where: { id: request.id },
+            data: { status: "refunded", inspectedAt: now },
+        });
+
+        return {
+            status: "refunded" as const,
+            inspectedAt: now.toISOString(),
+            refund: {
+                id: refund.id.toString(),
+                amount: refund.amount.toString(),
+            },
+            reused: false,
+        };
+    }, { isolationLevel: "ReadCommitted" });
+}

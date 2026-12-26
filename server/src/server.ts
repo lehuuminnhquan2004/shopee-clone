@@ -18,6 +18,7 @@ import { startAutoCompleteOrdersJob } from "./jobs/auto-complete-orders.job.js";
 import { adminProductReviewRouter } from './routes/admin-product-review.route.js';
 import { productReviewRouter } from './routes/product-review.route.js';
 import { adminOrderReturnRouter } from './routes/admin-order-return.route.js';
+import { startExpireOrderReturnsJob } from './jobs/expire-order-returns.job.js';
 
 const app=express();
 const PORT=3000;
@@ -67,4 +68,5 @@ app.get('/health/db',async (_req,res)=>{
 app.listen(PORT,()=>{
     console.log(`Server is running at http://localhost:${PORT}`);
     startAutoCompleteOrdersJob();
+    startExpireOrderReturnsJob();
 });
