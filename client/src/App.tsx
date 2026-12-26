@@ -27,6 +27,7 @@ import SellerEditDraftPage from './pages/Seller/SellerEditDraftPage'
 import AdminProductReviewPage from './pages/Admin/AdminProductReviewPage'
 import AdminLayout from './components/admin/AdminLayout'
 import SearchResultsPage from './pages/SearchResultsPage'
+import AdminOrderReturnsPage from './pages/Admin/AdminOrderReturnsPage'
 
 function App() {
 
@@ -81,6 +82,7 @@ function App() {
               <Route index element={<Navigate to="/admin/products/review" replace />} />
               <Route path="simulated-shipping" element={<SimulatedShippingPage />} />
               <Route path="products/review" element={<AdminProductReviewPage />} />
+              <Route path="order-returns" element={<AdminOrderReturnsPage />} />
             </Route>
           </Route>
           <Route

@@ -7,6 +7,7 @@ import {
     processReturnForward,
     requestOrderReturn,
 } from "../services/order-return.service.js";
+import { ADMIN_RETURN_MAX_PAGE, listAdminOrderReturns } from "../services/admin-order-return-list.service.js";
 
 function readReason(value: unknown): string {
     const reason = typeof value === "string" ? value.trim() : "";
@@ -144,3 +145,37 @@ function handleReturnForward(action: "prepare" | "pickup" | "deliver") {
 export const prepareReturnFromWarehouse = handleReturnForward("prepare");
 export const pickupReturnFromWarehouse = handleReturnForward("pickup");
 export const deliverReturnFromWarehouse = handleReturnForward("deliver");
+
+const ADMIN_RETURN_QUEUES = [
+    "requested",
+    "awaiting_return",
+    "in_transit",
+    "received",
+    "forward",
+    "all",
+] as const;
+
+export async function getAdminOrderReturns(req: Request, res: Response) {
+    const rawQueue = req.query.queue ?? "requested";
+    const queue = ADMIN_RETURN_QUEUES.find((value) => value === rawQueue);
+    const rawPage = req.query.page ?? "1";
+
+    if (
+        queue === undefined ||
+        typeof rawPage !== "string" ||
+        !/^[1-9]\d{0,3}$/.test(rawPage) ||
+        Number(rawPage) > ADMIN_RETURN_MAX_PAGE
+    ) {
+        res.status(400).json({
+            code: "INVALID_ADMIN_RETURN_QUERY",
+            message: "Bộ lọc hoặc số trang không hợp lệ.",
+        });
+        return;
+    }
+
+    try {
+        res.json(await listAdminOrderReturns(queue, Number(rawPage)));
+    } catch (error) {
+        respondReturnError(res, error);
+    }
+}

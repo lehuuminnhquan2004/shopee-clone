@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAdmin } from "../middlewares/requireAdmin.js";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { validateConfirmReceivedOrderId } from "../middlewares/validateConfirmReceivedOrderId.js";
-import { approveReturnRequest, deliverReturnFromWarehouse, inspectReturnAtWarehouse, pickupReturnFromWarehouse, pickupReturnShipment, prepareReturnFromWarehouse, receiveReturnShipment, rejectReturnRequest } from "../controllers/order-return.controller.js";
+import { approveReturnRequest, deliverReturnFromWarehouse, getAdminOrderReturns, inspectReturnAtWarehouse, pickupReturnFromWarehouse, pickupReturnShipment, prepareReturnFromWarehouse, receiveReturnShipment, rejectReturnRequest } from "../controllers/order-return.controller.js";
 
 export const adminOrderReturnRouter = Router();
 
@@ -55,3 +55,5 @@ adminOrderReturnRouter.patch(
     validateConfirmReceivedOrderId,
     deliverReturnFromWarehouse,
 );
+
+adminOrderReturnRouter.get("/order-returns", getAdminOrderReturns)

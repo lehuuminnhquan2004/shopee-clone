@@ -1,0 +1,95 @@
+.admin-returns__tabs,
+.admin-returns__pagination,
+.admin-return-dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-block: 16px;
+}
+
+.admin-returns__list {
+    display: grid;
+    gap: 12px;
+}
+
+.admin-returns__card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.admin-returns__card h2,
+.admin-returns__card p {
+    margin: 0 0 6px;
+}
+
+.admin-returns__status {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #eaf3ff;
+    color: #174a79;
+    font-size: 13px;
+}
+
+.admin-returns button,
+.admin-return-dialog button {
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #174a79;
+    cursor: pointer;
+}
+
+.admin-returns__tabs button[aria-pressed="true"],
+.admin-return-dialog button[type="submit"] {
+    border-color: #245fc5;
+    background: #245fc5;
+    color: #fff;
+}
+
+.admin-returns button:disabled,
+.admin-return-dialog button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.admin-return-dialog {
+    box-sizing: border-box;
+    width: min(680px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 16px;
+    overflow: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.admin-return-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.admin-return-dialog > section {
+    margin-top: 16px;
+}
+
+.admin-return-dialog__reason {
+    display: grid;
+    gap: 6px;
+}
+
+.admin-return-dialog__reason textarea {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+}

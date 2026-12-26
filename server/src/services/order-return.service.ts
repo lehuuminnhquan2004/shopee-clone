@@ -685,9 +685,11 @@ export async function inspectOrderReturn(
 type ForwardDirection = "return_to_buyer" | "return_to_shop";
 type ReturnOrder = Awaited<ReturnType<typeof lockReturnOrder>>;
 
-function getForwardDirection(
-    request: NonNullable<ReturnOrder["orderReturn"]>,
-): ForwardDirection {
+export function getForwardDirection(
+    request: Pick<NonNullable<ReturnOrder["orderReturn"]>, "inspectedAt" | "status" | "rejectReason"> & {
+        refund: { id: bigint } | null;
+    },
+): ForwardDirection | null {
     if (request.inspectedAt !== null) {
         if (request.status === "refunded" && request.refund !== null) {
             return "return_to_shop";
@@ -702,14 +704,13 @@ function getForwardDirection(
         }
     }
 
-    throw new OrderReturnError(
-        409,
-        "RETURN_FORWARD_CONFLICT",
-        "Yêu cầu chưa có kết quả kiểm tra phù hợp để gửi hàng từ kho.",
-    );
+    return null;
 }
 
-function getForwardRecipient(order: ReturnOrder, direction: ForwardDirection) {
+export function getForwardRecipient(
+    order: Pick<ReturnOrder, "shippingAddress" | "receiverName" | "receiverPhone" | "shipment">,
+    direction: ForwardDirection,
+) {
     if (direction === "return_to_buyer") {
         return {
             address: order.shippingAddress,
@@ -725,11 +726,7 @@ function getForwardRecipient(order: ReturnOrder, direction: ForwardDirection) {
         !shopAddress.pickupContactName ||
         !shopAddress.pickupContactPhone
     ) {
-        throw new OrderReturnError(
-            409,
-            "SHOP_RETURN_ADDRESS_MISSING",
-            "Vận đơn giao đi chưa có đủ thông tin để gửi hàng về shop.",
-        );
+        return null;
     }
 
     return {
@@ -760,7 +757,22 @@ export async function processReturnForward(
         }
 
         const direction = getForwardDirection(request);
+        if (!direction) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_FORWARD_CONFLICT",
+                "Yêu cầu chưa có kết quả kiểm tra phù hợp để gửi hàng từ kho.",
+            );
+        }
+
         const recipient = getForwardRecipient(order, direction);
+        if (!recipient) {
+            throw new OrderReturnError(
+                409,
+                "SHOP_RETURN_ADDRESS_MISSING",
+                "Vận đơn giao đi chưa có đủ thông tin để gửi hàng về shop.",
+            );
+        }
 
         const existing = await tx.shipment.findUnique({
             where: {
