@@ -52,6 +52,13 @@ async function lockReturnOrder(
             receiverName: true,
             receiverPhone: true,
             shippingAddress: true,
+            shipment: {
+                select: {
+                    pickupAddress: true,
+                    pickupContactName: true,
+                    pickupContactPhone: true,
+                },
+            },
         },
     });
 }
@@ -671,5 +678,223 @@ export async function inspectOrderReturn(
             },
             reused: false,
         };
+    }, { isolationLevel: "ReadCommitted" });
+}
+
+//helper kiểm tra xem đơn là trả về hay giao đi
+type ForwardDirection = "return_to_buyer" | "return_to_shop";
+type ReturnOrder = Awaited<ReturnType<typeof lockReturnOrder>>;
+
+function getForwardDirection(
+    request: NonNullable<ReturnOrder["orderReturn"]>,
+): ForwardDirection {
+    if (request.inspectedAt !== null) {
+        if (request.status === "refunded" && request.refund !== null) {
+            return "return_to_shop";
+        }
+
+        if (
+            request.status === "rejected" &&
+            request.refund === null &&
+            request.rejectReason
+        ) {
+            return "return_to_buyer";
+        }
+    }
+
+    throw new OrderReturnError(
+        409,
+        "RETURN_FORWARD_CONFLICT",
+        "Yêu cầu chưa có kết quả kiểm tra phù hợp để gửi hàng từ kho.",
+    );
+}
+
+function getForwardRecipient(order: ReturnOrder, direction: ForwardDirection) {
+    if (direction === "return_to_buyer") {
+        return {
+            address: order.shippingAddress,
+            name: order.receiverName,
+            phone: order.receiverPhone,
+        };
+    }
+
+    const shopAddress = order.shipment;
+
+    if (
+        !shopAddress?.pickupAddress ||
+        !shopAddress.pickupContactName ||
+        !shopAddress.pickupContactPhone
+    ) {
+        throw new OrderReturnError(
+            409,
+            "SHOP_RETURN_ADDRESS_MISSING",
+            "Vận đơn giao đi chưa có đủ thông tin để gửi hàng về shop.",
+        );
+    }
+
+    return {
+        address: shopAddress.pickupAddress,
+        name: shopAddress.pickupContactName,
+        phone: shopAddress.pickupContactPhone,
+    };
+}
+
+
+//service cho chuẩn bị, lấy hàng và giao thành công
+type ForwardAction = "prepare" | "pickup" | "deliver";
+
+export async function processReturnForward(
+    orderId: bigint,
+    action: ForwardAction,
+) {
+    return prisma.$transaction(async (tx) => {
+        const order = await lockReturnOrder(tx, orderId);
+        const request = order.orderReturn;
+
+        if (!request) {
+            throw new OrderReturnError(
+                404,
+                "RETURN_REQUEST_NOT_FOUND",
+                "Không tìm thấy yêu cầu trả hàng.",
+            );
+        }
+
+        const direction = getForwardDirection(request);
+        const recipient = getForwardRecipient(order, direction);
+
+        const existing = await tx.shipment.findUnique({
+            where: {
+                returnId_direction: {
+                    returnId: request.id,
+                    direction,
+                },
+            },
+        });
+
+        function response(
+            shipment: NonNullable<typeof existing>,
+            reused: boolean,
+        ) {
+            return {
+                id: shipment.id.toString(),
+                trackingCode: shipment.trackingCode,
+                direction: shipment.direction,
+                status: shipment.status,
+                pickupAddress: shipment.pickupAddress,
+                pickupContactName: shipment.pickupContactName,
+                pickupContactPhone: shipment.pickupContactPhone,
+                recipient,
+                pickedUpAt: shipment.pickedUpAt?.toISOString() ?? null,
+                deliveredAt: shipment.deliveredAt?.toISOString() ?? null,
+                reused,
+            };
+        }
+
+        const hasWarehouseContact = Boolean(
+            existing?.pickupAddress &&
+            existing.pickupContactName &&
+            existing.pickupContactPhone
+        );
+
+        if (action === "prepare") {
+            if (
+                existing &&
+                hasWarehouseContact &&
+                ["created", "in_transit", "delivered"].includes(existing.status)
+            ) {
+                return response(existing, true);
+            }
+
+            if (existing && existing.status !== "created") {
+                throw new OrderReturnError(
+                    409,
+                    "RETURN_FORWARD_CONFLICT",
+                    "Vận đơn hiện không thể chuẩn bị lại.",
+                );
+            }
+
+            const warehouse = {
+                pickupAddress: process.env.RETURN_WAREHOUSE_ADDRESS?.trim(),
+                pickupContactName: process.env.RETURN_WAREHOUSE_CONTACT_NAME?.trim(),
+                pickupContactPhone: process.env.RETURN_WAREHOUSE_CONTACT_PHONE?.trim(),
+            };
+
+            if (
+                !warehouse.pickupAddress ||
+                !warehouse.pickupContactName ||
+                !warehouse.pickupContactPhone
+            ) {
+                throw new OrderReturnError(
+                    409,
+                    "WAREHOUSE_CONTACT_MISSING",
+                    "Chưa cấu hình đủ thông tin kho gửi hàng.",
+                );
+            }
+
+            const shipment = existing
+                ? await tx.shipment.update({
+                    where: { id: existing.id },
+                    data: warehouse,
+                })
+                : await tx.shipment.create({
+                    data: {
+                        returnId: request.id,
+                        direction,
+                        trackingCode: `RF-${randomUUID().replaceAll("-", "").toUpperCase()}`,
+                        carrier: "SIMULATED",
+                        handoverMethod: "pickup",
+                        status: "created",
+                        ...warehouse,
+                    },
+                });
+
+            return response(shipment, false);
+        }
+
+        if (!existing || !hasWarehouseContact) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_FORWARD_NOT_PREPARED",
+                "Hãy chuẩn bị vận đơn trước khi xác nhận vận chuyển.",
+            );
+        }
+
+        const isPickup = action === "pickup";
+
+        const reused = isPickup
+            ? existing.pickedUpAt !== null &&
+                (existing.status === "in_transit" || existing.status === "delivered")
+            : existing.status === "delivered" && existing.deliveredAt !== null;
+
+        if (reused) return response(existing, true);
+
+        const canPickup =
+            existing.status === "created" &&
+            existing.pickedUpAt === null &&
+            existing.deliveredAt === null;
+
+        const canDeliver =
+            existing.status === "in_transit" &&
+            existing.pickedUpAt !== null &&
+            existing.deliveredAt === null;
+
+        if (isPickup ? !canPickup : !canDeliver) {
+            throw new OrderReturnError(
+                409,
+                "RETURN_FORWARD_CONFLICT",
+                "Trạng thái vận đơn chưa phù hợp với thao tác này.",
+            );
+        }
+
+        const now = new Date();
+
+        const shipment = await tx.shipment.update({
+            where: { id: existing.id },
+            data: isPickup
+                ? { status: "in_transit", pickedUpAt: now }
+                : { status: "delivered", deliveredAt: now },
+        });
+
+        return response(shipment, false);
     }, { isolationLevel: "ReadCommitted" });
 }

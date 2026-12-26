@@ -4,6 +4,7 @@ import {
     decideOrderReturn,
     inspectOrderReturn,
     OrderReturnError,
+    processReturnForward,
     requestOrderReturn,
 } from "../services/order-return.service.js";
 
@@ -128,3 +129,18 @@ export async function inspectReturnAtWarehouse(req: Request, res: Response) {
         respondReturnError(res, error);
     }
 }
+
+function handleReturnForward(action: "prepare" | "pickup" | "deliver") {
+    return async (_req: Request, res: Response) => {
+        try {
+            const result = await processReturnForward(res.locals.orderId, action);
+            res.json(result);
+        } catch (error) {
+            respondReturnError(res, error);
+        }
+    };
+}
+
+export const prepareReturnFromWarehouse = handleReturnForward("prepare");
+export const pickupReturnFromWarehouse = handleReturnForward("pickup");
+export const deliverReturnFromWarehouse = handleReturnForward("deliver");

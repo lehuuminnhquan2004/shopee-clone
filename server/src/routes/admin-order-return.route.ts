@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAdmin } from "../middlewares/requireAdmin.js";
 import { requireAuth } from "../middlewares/requireAuth.js";
 import { validateConfirmReceivedOrderId } from "../middlewares/validateConfirmReceivedOrderId.js";
-import { approveReturnRequest, inspectReturnAtWarehouse, pickupReturnShipment, receiveReturnShipment, rejectReturnRequest } from "../controllers/order-return.controller.js";
+import { approveReturnRequest, deliverReturnFromWarehouse, inspectReturnAtWarehouse, pickupReturnFromWarehouse, pickupReturnShipment, prepareReturnFromWarehouse, receiveReturnShipment, rejectReturnRequest } from "../controllers/order-return.controller.js";
 
 export const adminOrderReturnRouter = Router();
 
@@ -36,4 +36,22 @@ adminOrderReturnRouter.patch(
     "/orders/:orderId/return-request/inspect",
     validateConfirmReceivedOrderId,
     inspectReturnAtWarehouse,
+);
+
+adminOrderReturnRouter.patch(
+    "/orders/:orderId/return-request/forward/prepare",
+    validateConfirmReceivedOrderId,
+    prepareReturnFromWarehouse,
+);
+
+adminOrderReturnRouter.patch(
+    "/orders/:orderId/return-request/forward/pickup",
+    validateConfirmReceivedOrderId,
+    pickupReturnFromWarehouse,
+);
+
+adminOrderReturnRouter.patch(
+    "/orders/:orderId/return-request/forward/deliver",
+    validateConfirmReceivedOrderId,
+    deliverReturnFromWarehouse,
 );

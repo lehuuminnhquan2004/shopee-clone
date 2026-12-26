@@ -182,10 +182,7 @@ export async function createSellerShipment(
                 };
             }
             // Lấy địa chỉ lấy hàng
-            const pickupContact =
-                input.handoverMethod === "pickup"
-                    ? await getPickupContact(tx, shop.ownerId)
-                    : null;
+            const pickupContact = await getPickupContact(tx, shop.ownerId);
 
             const shipment = await tx.shipment.create({
                 data: {
@@ -198,12 +195,9 @@ export async function createSellerShipment(
                     status: "created",
                     handoverMethod: input.handoverMethod,
 
-                    pickupAddress:
-                        pickupContact?.pickupAddress ?? null,
-                    pickupContactName:
-                        pickupContact?.pickupContactName ?? null,
-                    pickupContactPhone:
-                        pickupContact?.pickupContactPhone ?? null,
+                   pickupAddress: pickupContact.pickupAddress,
+                   pickupContactName: pickupContact.pickupContactName,
+                   pickupContactPhone: pickupContact.pickupContactPhone,
                 },
                 select: shipmentSelect,
             });
