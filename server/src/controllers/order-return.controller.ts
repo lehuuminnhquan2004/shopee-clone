@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import {
     confirmReturnHandover,
     decideOrderReturn,
+    inspectOrderReturn,
     OrderReturnError,
     requestOrderReturn,
 } from "../services/order-return.service.js";
@@ -98,6 +99,31 @@ export async function pickupReturnShipment(_req: Request, res: Response) {
 export async function receiveReturnShipment(_req: Request, res: Response) {
     try {
         res.json(await confirmReturnHandover(res.locals.orderId, "receive"));
+    } catch (error) {
+        respondReturnError(res, error);
+    }
+}
+
+export async function inspectReturnAtWarehouse(req: Request, res: Response) {
+    try {
+        const passed: unknown = req.body?.passed;
+
+        if (typeof passed !== "boolean") {
+            throw new OrderReturnError(
+                400,
+                "INVALID_INSPECTION_RESULT",
+                "Vui lòng chọn kết quả kiểm tra đạt hoặc không đạt.",
+            );
+        }
+
+        const result = await inspectOrderReturn(
+            res.locals.orderId,
+            passed
+                ? { passed: true }
+                : { passed: false, reason: readReason(req.body?.reason) },
+        );
+
+        res.status(200).json(result);
     } catch (error) {
         respondReturnError(res, error);
     }
