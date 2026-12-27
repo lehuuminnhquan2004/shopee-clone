@@ -10,7 +10,9 @@ type PlatformRevenueHistoryResponse = {
         id: string;
         orderCode: string;
         shopName: string;
+        grossAmount: string;
         platformFee: string;
+        netAmount: string;
         settledAt: string;
     }[];
     pagination: { page: number; totalPages: number };

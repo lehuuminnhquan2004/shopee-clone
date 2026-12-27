@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { FiCornerUpLeft } from "react-icons/fi";
 import Pagination from "../products/Pagination";
@@ -12,13 +12,21 @@ const transactionDateFormatter = new Intl.DateTimeFormat("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",
 });
 
-type WalletHistory = {
+type WalletEntry = {
+    id: string;
+    orderCode: string;
+    amount: string;
+    createdAt: string;
+    details?: string;
+};
+
+type WalletHistory<TEntry extends WalletEntry> = {
     total: number;
-    entries: { id: string; orderCode: string; amount: string; createdAt: string; details?: string }[];
+    entries: TEntry[];
     pagination: { page: number; totalPages: number };
 };
 
-type WalletOverviewProps = {
+type WalletOverviewProps<TEntry extends WalletEntry> = {
     pathname: string;
     title: string;
     balanceLabel?: string;
@@ -27,13 +35,15 @@ type WalletOverviewProps = {
     entryLabel: string;
     emptyMessage: string;
     getBalance: (signal: AbortSignal) => Promise<{ balance: string }>;
-    getHistory: (page: number, signal: AbortSignal) => Promise<WalletHistory>;
+    getHistory: (page: number, signal: AbortSignal) => Promise<WalletHistory<TEntry>>;
+    renderEntryAction?: (entry: TEntry) => ReactNode;
 };
 
-export default function WalletOverview({
+export default function WalletOverview<TEntry extends WalletEntry>({
     pathname, title, balanceLabel = "Số dư khả dụng", historyTitle,
     countLabel, entryLabel, emptyMessage, getBalance, getHistory,
-}: WalletOverviewProps) {
+    renderEntryAction,
+}: WalletOverviewProps<TEntry>) {
     const [searchParams] = useSearchParams();
     const rawPage = searchParams.get("page") ?? "1";
     const page = /^[1-9]\d{0,8}$/.test(rawPage) ? Number(rawPage) : 1;
@@ -43,7 +53,7 @@ export default function WalletOverview({
     >(null);
     const [historyResult, setHistoryResult] = useState<{
         page: number;
-        data?: WalletHistory;
+        data?: WalletHistory<TEntry>;
         error?: string;
     } | null>(null);
 
@@ -138,6 +148,12 @@ export default function WalletOverview({
                                                     {transactionDateFormatter.format(new Date(entry.createdAt))}
                                                 </time>
                                             </small>
+
+                                            {renderEntryAction && (
+                                                <div className="wallet-page__entry-action">
+                                                    {renderEntryAction(entry)}
+                                                </div>
+                                            )}
                                         </div>
                                         <strong className="wallet-page__amount">
                                             +{formatVnd(entry.amount)}

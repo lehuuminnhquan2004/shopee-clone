@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middlewares/requireAuth.js";
-import { confirmSellerOrder, getMyShop, getSellerOrders } from "../controllers/seller-shop.controller.js";
+import { confirmSellerOrder, getMyShop, getSellerOrderReturn, getSellerOrders } from "../controllers/seller-shop.controller.js";
 import { getSellerWallet, getSellerWalletSettlements } from "../controllers/seller-wallet.controller.js";
 import { prepareSellerOrder } from "../controllers/seller-shipment.controller.js";
 import { requireActiveOwnedShop } from "../middlewares/requireActiveOwnedShop.js";
@@ -8,6 +8,7 @@ import { productImageUploader, uploadProductImageError } from "../middlewares/up
 import { uploadProductImage } from "../controllers/seller-product-image.controller.js";
 import { createSellerProductHandler, submitSellerProductForReview, updateSellerDraftHandler } from "../controllers/seller-product.controller.js";
 import { deleteSellerDraft, getSellerDraft, getSellerDrafts } from "../controllers/seller-product-draft.controller.js";
+import { validateConfirmReceivedOrderId } from "../middlewares/validateConfirmReceivedOrderId.js";
 
 export const sellerRouter = Router();
 
@@ -37,4 +38,9 @@ sellerRouter.delete("/products/drafts/:productId", requireActiveOwnedShop, delet
 sellerRouter.patch("/products/:productId/submit-review",
     requireActiveOwnedShop,
     submitSellerProductForReview,
+);
+sellerRouter.get(
+    "/orders/:orderId/return-request",
+    validateConfirmReceivedOrderId,
+    getSellerOrderReturn,
 );

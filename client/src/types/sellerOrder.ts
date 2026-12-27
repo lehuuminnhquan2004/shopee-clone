@@ -1,5 +1,6 @@
 import type { OrderStatus, PaymentMethod } from "./checkout";
-import type { ShipmentSummary } from "./shipment";
+import type { OrderReturnStatus } from "./orderReturn";
+import type { HandoverMethod, ShipmentStatus, ShipmentSummary } from "./shipment";
 
 export type PreparationFilter = "unprocessed" | "processed";
 
@@ -26,6 +27,7 @@ export type SellerOrder = {
     paymentMethod: PaymentMethod;
     items: SellerOrderItem[];
     shipment: ShipmentSummary | null;
+    hasReturnRequest: boolean;
 };
 export type SellerOrdersQuery = {
     page?: number;
@@ -53,4 +55,30 @@ export type ConfirmSellerOrderResponse = {
         status: "to_ship";
         confirmedAt: string | null;
     };
+};
+
+export type SellerOrderReturnDetail = {
+    orderCode: string;
+    orderStatus: OrderStatus;
+    request: {
+        status: OrderReturnStatus;
+        reason: string;
+        rejectReason: string | null;
+        handoverMethod: HandoverMethod | null;
+        requestedAt: string;
+        decidedAt: string | null;
+        handoverDueAt: string | null;
+        handedOverAt: string | null;
+        receivedAt: string | null;
+        inspectedAt: string | null;
+        cancelledAt: string | null;
+    };
+    returnToShopShipment: {
+        status: ShipmentStatus;
+        trackingCode: string;
+        pickedUpAt: string | null;
+        deliveredAt: string | null;
+    } | null;
+    refund: { amount: string; createdAt: string } | null;
+    settlement: { netAmount: string; settledAt: string } | null;
 };

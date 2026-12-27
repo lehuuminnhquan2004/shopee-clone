@@ -199,6 +199,11 @@
     color: #5f6c7b;
 }
 
+.seller-order__view-return{
+    color: #245cbd;
+    text-decoration: underline;
+}
+
 @media (max-width: 500px) {
     .seller-order__header,
     .seller-order__items,

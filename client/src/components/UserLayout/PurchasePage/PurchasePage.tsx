@@ -14,6 +14,7 @@ import ProductReviewDialog from "../../purchase/ProductReviewDialog";
 import CartToast from "../../CartToast";
 import CancelOrderDialog from "../../purchase/CancelOrderDialog";
 import BuyerReturnRequestDialog from "../../purchase/BuyerReturnRequestDialog";
+import BuyerReturnTrackingDialog from "../../purchase/BuyerReturnTrackingDialog";
 
 type LoadResult =
     | { page: number; filter: OrderFilter; data: BuyerOrdersResponse }
@@ -54,6 +55,7 @@ export default function PurchasePage() {
     const [reviewingItem, setReviewingItem] = useState<BuyerOrderItem | null>(null);
     const [cancelTarget, setCancelTarget] = useState<BuyerOrder | null>(null);
     const [returnTarget, setReturnTarget] = useState<BuyerOrder | null>(null);
+    const [trackingTarget, setTrackingTarget] = useState<BuyerOrder | null>(null);
     const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
 
     const closeToast = useCallback(() => {
@@ -240,6 +242,8 @@ export default function PurchasePage() {
                             onReviewItem={setReviewingItem}
                             onCancelOrder={setCancelTarget}
                             onRequestReturn={setReturnTarget}
+                            onViewReturn={setTrackingTarget}
+                            isReturnTab={filter === "return_refund"}
                         />
                     ))}
                     {currentResult.data.orders.length != 0 &&
@@ -305,6 +309,14 @@ export default function PurchasePage() {
                         setResult(null);
                         setReloadKey((key) => key + 1);
                     }}
+                />
+            )}
+
+            {trackingTarget && (
+                <BuyerReturnTrackingDialog
+                    key={trackingTarget.id}
+                    orderId={trackingTarget.id}
+                    onClose={() => setTrackingTarget(null)}
                 />
             )}
 

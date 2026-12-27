@@ -1,8 +1,9 @@
 import { api } from "../lib/api";
-import type { ConfirmSellerOrderResponse, GetSellerOrdersResponse, SellerOrdersQuery } from "../types/sellerOrder";
+import type { ConfirmSellerOrderResponse, GetSellerOrdersResponse, SellerOrderReturnDetail, SellerOrdersQuery } from "../types/sellerOrder";
 import type { PrepareSellerOrderInput, PrepareSellerOrderResponse } from "../types/shipment";
 import type { GetMyShopResponse } from "../types/shop";
 import type { SellerWalletResponse, SellerWalletSettlementsResponse } from "../types/sellerWallet";
+
 
 export async function getMyShop(signal?: AbortSignal): Promise<GetMyShopResponse> {
     const { data } = await api.get<GetMyShopResponse>("/api/seller/shop",
@@ -61,6 +62,15 @@ export async function prepareSellerOrder(orderId: string,input: PrepareSellerOrd
         {
             timeout: 15000,
         },
+    );
+
+    return data;
+}
+
+export async function getSellerOrderReturn(orderId: string, signal?: AbortSignal) {
+    const { data } = await api.get<SellerOrderReturnDetail>(
+        `/api/seller/orders/${encodeURIComponent(orderId)}/return-request`,
+        { signal, timeout: 10000 },
     );
 
     return data;

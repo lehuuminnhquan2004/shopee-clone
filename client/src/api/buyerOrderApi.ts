@@ -1,5 +1,5 @@
 import { api } from "../lib/api";
-import type { BuyerOrdersResponse, BuyerOrderStatus } from "../types/buyerOrder";
+import type { BuyerOrdersResponse, BuyerOrderStatus, BuyerReturnRequestDetail } from "../types/buyerOrder";
 import type { HandoverMethod } from "../types/shipment";
 
 export async function getBuyerOrders(page: number, status?: BuyerOrderStatus, signal?: AbortSignal) {
@@ -60,4 +60,12 @@ export async function requestBuyerOrderReturn(
             handoverMethod: input.handoverMethod,
         },
     );
+}
+
+export async function getBuyerReturnRequest(orderId: string, signal?: AbortSignal) {
+    const { data } = await api.get<BuyerReturnRequestDetail>(
+        `/api/orders/${encodeURIComponent(orderId)}/return-request`,
+        { signal, timeout: 10000 },
+    );
+    return data;
 }

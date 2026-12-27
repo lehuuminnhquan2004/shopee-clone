@@ -1,0 +1,57 @@
+.platform-settlement-dialog {
+    box-sizing: border-box;
+    width: min(480px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 24px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 12px;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+.platform-settlement-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.platform-settlement-dialog dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding-block: 12px;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.platform-settlement-dialog dd {
+    margin: 0;
+    text-align: right;
+}
+
+.platform-settlement-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+.platform-settlement-dialog__close {
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid #245cbd;
+    border-radius: 6px;
+    background: #245cbd;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.platform-settlement-dialog__close:hover {
+    border-color: #1d4c9d;
+    background: #1d4c9d;
+}
+
+.platform-settlement-dialog__close:focus-visible {
+    outline: 2px solid #245cbd;
+    outline-offset: 2px;
+}

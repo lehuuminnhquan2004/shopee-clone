@@ -186,6 +186,9 @@ export async function getSellerOrders(
                                 createdAt: true,
                             },
                         },
+                        orderReturn: {
+                            select: { id: true },
+                        },
                     },
                 }),
             ],
@@ -224,6 +227,7 @@ export async function getSellerOrders(
                     unitPrice: item.unitPrice.toString(),
                     lineTotal: item.lineTotal.toString(),
                 })),
+                hasReturnRequest: order.orderReturn !== null,
             })),
             pagination: {
                 page,
@@ -388,6 +392,94 @@ export async function confirmSellerOrder(
             message:
                 "Chưa thể xác định kết quả xác nhận. " +
                 "Vui lòng tải lại danh sách hoặc thử lại.",
+        });
+    }
+}
+
+export async function getSellerOrderReturn(
+    req: Request,
+    res: Response,
+): Promise<void> {
+    const ownerId = req.authUser?.id;
+
+    if (ownerId === undefined) {
+        res.status(401).json({ message: "Vui lòng đăng nhập." });
+        return;
+    }
+
+    try {
+        const order = await prisma.order.findFirst({
+            where: {
+                id: res.locals.orderId,
+                shop: { is: { ownerId } },
+            },
+            select: {
+                orderCode: true,
+                status: true,
+                settlement: {
+                    select: { netAmount: true, settledAt: true },
+                },
+                orderReturn: {
+                    select: {
+                        status: true,
+                        reason: true,
+                        rejectReason: true,
+                        handoverMethod: true,
+                        requestedAt: true,
+                        decidedAt: true,
+                        handoverDueAt: true,
+                        handedOverAt: true,
+                        receivedAt: true,
+                        inspectedAt: true,
+                        cancelledAt: true,
+                        refund: {
+                            select: { amount: true, createdAt: true },
+                        },
+                        shipments: {
+                            where: { direction: "return_to_shop" },
+                            select: {
+                                status: true,
+                                trackingCode: true,
+                                pickedUpAt: true,
+                                deliveredAt: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!order?.orderReturn) {
+            res.status(404).json({
+                message: "Không tìm thấy yêu cầu trả hàng của đơn.",
+            });
+            return;
+        }
+
+        const { refund, shipments, ...request } = order.orderReturn;
+
+        res.json({
+            orderCode: order.orderCode,
+            orderStatus: order.status,
+            request,
+            returnToShopShipment: shipments[0] ?? null,
+            refund: refund
+                ? {
+                    amount: refund.amount.toString(),
+                    createdAt: refund.createdAt.toISOString(),
+                }
+                : null,
+            settlement: order.settlement
+                ? {
+                    netAmount: order.settlement.netAmount.toString(),
+                    settledAt: order.settlement.settledAt.toISOString(),
+                }
+                : null,
+        });
+    } catch (error) {
+        console.error("Lấy yêu cầu trả hàng của shop thất bại:", error);
+        res.status(500).json({
+            message: "Không thể tải yêu cầu trả hàng của đơn.",
         });
     }
 }

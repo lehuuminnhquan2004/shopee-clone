@@ -10,6 +10,7 @@ import type { SellerShop } from "../../types/shop";
 import CartToast from "../../components/CartToast";
 import PrepareOrderDialog from "../../components/seller/PrepareOrderDialog";
 import SellerOrderCard from "../../components/seller/SellerOrderCard";
+import SellerReturnTrackingDialog from "../../components/seller/SellerReturnTrackingDialog";
 
 type PreparationTab = PreparationFilter | "all";
 
@@ -50,6 +51,8 @@ export default function SellerOrdersPage() {
     const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
     const confirmingRef = useRef(false);
     const mountedRef = useRef(false);
+
+    const [viewingReturnOrderId, setViewingReturnOrderId] = useState<string | null>(null);
 
     //State cho dialog chuẩn bị đơn hàng shipment
     const [preparingOrder, setPreparingOrder] = useState<{ id: string; orderCode: string; } | null>(null);
@@ -381,6 +384,7 @@ export default function SellerOrdersPage() {
                                     actionsDisabled={confirmingOrderId !== null}
                                     onConfirm={handleConfirmOrder}
                                     onPrepare={handleOpenPrepare}
+                                    onViewReturn={setViewingReturnOrderId}
                                 />
                             ))}
                         </div>
@@ -427,6 +431,14 @@ export default function SellerOrdersPage() {
                     orderCode={preparingOrder.orderCode}
                     onDismiss={handleDismissPrepare}
                     onPrepared={handlePrepared}
+                />
+            )}
+
+            {viewingReturnOrderId !== null && (
+                <SellerReturnTrackingDialog
+                    key={viewingReturnOrderId}
+                    orderId={viewingReturnOrderId}
+                    onClose={() => setViewingReturnOrderId(null)}
                 />
             )}
 

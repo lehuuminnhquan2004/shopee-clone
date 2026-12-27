@@ -13,6 +13,8 @@ type Props = {
     onReviewItem: (item: BuyerOrderItem) => void;
     onCancelOrder: (order: BuyerOrder) => void;
     onRequestReturn: (order: BuyerOrder) => void;
+    onViewReturn: (order: BuyerOrder) => void;
+    isReturnTab: boolean;
 };
 
 export default function BuyerOrderCard({ order, onReviewItem, ...actionProps }: Props) {
@@ -22,6 +24,11 @@ export default function BuyerOrderCard({ order, onReviewItem, ...actionProps }: 
                 <h2>{order.shopName}</h2>
                 <p className="purchase-order__status" data-status={order.status}>
                     {STATUS_LABELS[order.status]}
+                    {actionProps.isReturnTab && order.orderReturn && (
+                        <button type="button" className="purchase-order__action" onClick={() => actionProps.onViewReturn(order)}>
+                            Xem chi tiết trả hàng
+                        </button>
+                    )}
                 </p>
             </header>
 
@@ -77,6 +84,16 @@ export default function BuyerOrderCard({ order, onReviewItem, ...actionProps }: 
                     </p>
                     <div className="purchase-order__actions">
                         <BuyerOrderActions order={order} {...actionProps} />
+
+                        {!actionProps.isReturnTab && order.orderReturn !== null && (
+                            <button
+                                type="button"
+                                className="purchase-order__action"
+                                onClick={() => actionProps.onViewReturn(order)}
+                            >
+                                Xem yêu cầu trả hàng
+                            </button>
+                        )}
                     </div>
                 </div>
                 <p className="purchase-order__code">Mã đơn {order.orderCode}</p>

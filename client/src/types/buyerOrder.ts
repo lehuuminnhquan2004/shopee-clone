@@ -62,3 +62,17 @@ export type BuyerOrderReturn = {
         trackingCode: string;
     }[];
 };
+
+export type BuyerReturnRequestDetail = Omit<BuyerOrderReturn, "shipments"> & {
+    orderCode: string;
+    warehouseAddress: string | null;
+    requestedAt: string;
+    decidedAt: string | null;
+    handedOverAt: string | null;
+    cancelledAt: string | null;
+    shipments: (BuyerOrderReturn["shipments"][number] & {
+        pickedUpAt: string | null;
+        deliveredAt: string | null;
+    })[];
+};
+

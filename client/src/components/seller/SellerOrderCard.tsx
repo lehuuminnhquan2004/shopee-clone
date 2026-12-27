@@ -10,6 +10,7 @@ type SellerOrderCardProps = {
     actionsDisabled: boolean;
     onConfirm: (orderId: string) => void;
     onPrepare: (orderId: string) => void;
+    onViewReturn: (orderId: string) => void;
 };
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
@@ -27,6 +28,7 @@ export default function SellerOrderCard({
     actionsDisabled,
     onConfirm,
     onPrepare,
+    onViewReturn,
 }: SellerOrderCardProps) {
     return (
         <article className="seller-order" aria-label={`Đơn ${order.orderCode}`}>
@@ -130,6 +132,18 @@ export default function SellerOrderCard({
                             {!shopActive && (
                                 <span>Shop hiện không được phép chuẩn bị đơn.</span>
                             )}
+                        </div>
+                    )}
+
+                    {order.hasReturnRequest && (
+                        <div className="seller-order__actions">
+                            <button
+                                type="button"
+                                className="seller-order__view-return"
+                                onClick={() => onViewReturn(order.id)}
+                            >
+                                Xem yêu cầu trả hàng
+                            </button>
                         </div>
                     )}
                 </div>

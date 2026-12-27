@@ -4,7 +4,7 @@ import { requireAuth } from "../middlewares/requireAuth.js";
 import {
     validateConfirmReceivedOrderId,
 } from "../middlewares/validateConfirmReceivedOrderId.js";
-import { createBuyerReturnRequest } from "../controllers/order-return.controller.js";
+import { createBuyerReturnRequest, getBuyerReturnRequest } from "../controllers/order-return.controller.js";
 
 export const orderRouter = Router();
 orderRouter.use(requireAuth)
