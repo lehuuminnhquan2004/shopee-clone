@@ -18,11 +18,10 @@ export async function listBuyerOrders({
     const rows = await prisma.order.findMany({
         where: {
             userId,
+            ...(status !== undefined ? { status } : {}),
             ...(status === "return_refund"
                 ? { orderReturn: { isNot: null } }
-                : status === undefined
-                    ? {}
-                    : { status }),
+                : {}),
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * limit,

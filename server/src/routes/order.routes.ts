@@ -24,3 +24,9 @@ orderRouter.post("/:orderId/return-request",
     validateConfirmReceivedOrderId,
     createBuyerReturnRequest,
 );
+
+orderRouter.get(
+    "/:orderId/return-request",
+    validateConfirmReceivedOrderId,
+    getBuyerReturnRequest,
+);

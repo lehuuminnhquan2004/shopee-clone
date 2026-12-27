@@ -9,6 +9,7 @@ import {
     requestOrderReturn,
 } from "../services/order-return.service.js";
 import { ADMIN_RETURN_MAX_PAGE, listAdminOrderReturns, RETURN_TRANSPORT_PHASES } from "../services/admin-order-return-list.service.js";
+import { prisma } from "../lib/prisma.js";
 
 function readReason(value: unknown): string {
     const reason = typeof value === "string" ? value.trim() : "";
@@ -233,6 +234,82 @@ export async function getSimulatedReturnShipments(req: Request, res: Response) {
             };
         });
         res.json({ shipments, pagination });
+    } catch (error) {
+        respondReturnError(res, error);
+    }
+}
+
+export async function getBuyerReturnRequest(req: Request, res: Response) {
+    const userId = req.authUser?.id;
+
+    if (userId === undefined) {
+        res.status(401).json({ message: "Vui lòng đăng nhập." });
+        return;
+    }
+
+    try {
+        const order = await prisma.order.findFirst({
+            where: {
+                id: res.locals.orderId,
+                userId,
+            },
+            select: {
+                orderCode: true,
+                orderReturn: {
+                    select: {
+                        status: true,
+                        reason: true,
+                        rejectReason: true,
+                        handoverMethod: true,
+                        requestedAt: true,
+                        decidedAt: true,
+                        handoverDueAt: true,
+                        handedOverAt: true,
+                        receivedAt: true,
+                        inspectedAt: true,
+                        cancelledAt: true,
+                        refund: {
+                            select: { amount: true, createdAt: true },
+                        },
+                        shipments: {
+                            where: {
+                                direction: { in: ["return_pickup", "return_to_buyer"] },
+                            },
+                            select: {
+                                direction: true,
+                                status: true,
+                                trackingCode: true,
+                                pickedUpAt: true,
+                                deliveredAt: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!order?.orderReturn) {
+            res.status(404).json({
+                code: "RETURN_REQUEST_NOT_FOUND",
+                message: "Không tìm thấy yêu cầu trả hàng.",
+            });
+            return;
+        }
+
+        const { refund, ...request } = order.orderReturn;
+        const warehouse = getReturnWarehouseContact();
+
+        res.json({
+            orderCode: order.orderCode,
+            ...request,
+            warehouseAddress: warehouse?.address ?? null,
+            refund: refund
+                ? {
+                    amount: refund.amount.toString(),
+                    createdAt: refund.createdAt.toISOString(),
+                }
+                : null,
+        });
     } catch (error) {
         respondReturnError(res, error);
     }
