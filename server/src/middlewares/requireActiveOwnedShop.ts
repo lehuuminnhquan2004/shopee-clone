@@ -25,7 +25,7 @@ export async function requireActiveOwnedShop(
         if (!shop || shop.status !== "active") {
             res.status(403).json({
                 code: "ACTIVE_SHOP_REQUIRED",
-                message: "Bạn cần có shop đang hoạt động để tải ảnh sản phẩm.",
+                message: "Bạn cần có shop đang hoạt động để thực hiện thao tác này.",
             });
             return;
         }

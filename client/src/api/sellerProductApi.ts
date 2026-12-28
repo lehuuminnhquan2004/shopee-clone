@@ -1,66 +1,7 @@
 import { api } from "../lib/api";
+import type { CreatedSellerProduct, CreateSellerProductPayload, SellerDraft, SellerDraftSummary, SellerProductsPageData, SellerProductStatus, UploadedProductImage } from "../types/sellerProduct";
 
-export type UploadedProductImage = {
-    key: string;
-    url: string;
-};
 
-export type CreateSellerProductPayload = {
-    categoryId: string;
-    name: string;
-    description: string;
-    conditionType: "new" | "used";
-    weightGram: number;
-    lengthCm: number;
-    widthCm: number;
-    heightCm: number;
-    imageKeys: string[];
-    tiers: {
-        name: string;
-        options: string[];
-        optionImageKeys?: (string | null)[];
-    }[];
-    models: {
-        optionIndexes: number[];
-        sku: string | null;
-        gtin: string | null;
-        price: number;
-        stock: number;
-    }[];
-};
-
-type CreatedSellerProduct = {
-    id: string;
-    slug: string;
-    status: "draft";
-};
-
-export type SellerDraftSummary = {
-    id: string;
-    name: string;
-    status: "draft" | "rejected";
-    updatedAt: string;
-    minPrice: string;
-    maxPrice: string;
-    imageUrl: string | null;
-};
-
-export type SellerDraft = {
-    id: string;
-    updatedAt: string;
-    name: string;
-    description: string | null;
-    categoryId: string;
-    categoryName: string;
-    conditionType: "new" | "used";
-    weightGram: number;
-    lengthCm: string | null;
-    widthCm: string | null;
-    heightCm: string | null;
-    images: UploadedProductImage[];
-    tiers: { name: string; options: { value: string; image: UploadedProductImage | null }[] }[];
-    models: { optionIndexes: number[]; price: string; stock: string; sku: string; gtin: string }[];
-};
 
 export type SellerDraftPage = { items: SellerDraftSummary[]; nextBefore: string | null };
 
@@ -94,23 +35,49 @@ export async function submitProductForReview(productId: string) {
     return data;
 }
 
-const draftsPath = "/api/seller/products/drafts";
-const draftPath = (id: string) => `${draftsPath}/${encodeURIComponent(id)}`;
-
 export async function getSellerDrafts(before?: string, signal?: AbortSignal) {
-    const { data } = await api.get<SellerDraftPage>(draftsPath, { params: { before }, signal });
+    const { data } = await api.get<SellerDraftPage>(`/api/seller/products/drafts`, { params: { before }, signal });
     return data;
 }
 
 export async function getSellerDraft(id: string, signal: AbortSignal) {
-    const { data } = await api.get<SellerDraft>(draftPath(id), { signal });
+    const { data } = await api.get<SellerDraft>(`/api/seller/products/drafts/${encodeURIComponent(id)}`, { signal });
     return data;
 }
 
 export async function updateSellerDraft(id: string, updatedAt: string, payload: CreateSellerProductPayload) {
-    await api.put(draftPath(id), { ...payload, updatedAt });
+    await api.put(`/api/seller/products/drafts/${encodeURIComponent(id)}`, { ...payload, updatedAt });
 }
 
 export async function deleteSellerDraft(id: string) {
-    await api.delete(draftPath(id));
+    await api.delete(`/api/seller/products/drafts/${encodeURIComponent(id)}`);
+}
+
+export async function getSellerProducts(
+    params: { page: number; limit: number; status?: SellerProductStatus },
+    signal?: AbortSignal,
+) {
+    const { data } = await api.get<SellerProductsPageData>(`/api/seller/products`, {
+        params,
+        signal,
+        timeout: 10000,
+    });
+
+    return data;
+}
+
+export async function updateSellerProductVisibility(
+    productId: string,
+    action: "hide" | "show",
+) {
+    const { data } = await api.patch<{ id: string; status: "active" | "hidden" }>(
+        `/api/seller/products/${encodeURIComponent(productId)}/visibility`,
+        { action },
+    );
+
+    return data;
+}
+
+export async function deleteSellerProduct(productId: string) {
+    await api.delete(`/api/seller/products/${encodeURIComponent(productId)}`);
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { getSellerDraft } from "../../api/sellerProductApi";
-import type { SellerDraft } from "../../api/sellerProductApi";
+import type { SellerDraft } from "../../types/sellerProduct";
 import { getApiErrorMessage } from "../../lib/api";
 import { SellerProductForm } from "./SellerCreateProductPage";
 

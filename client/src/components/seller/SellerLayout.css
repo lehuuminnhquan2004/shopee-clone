@@ -127,21 +127,21 @@
 }
 
 @media (max-width: 700px) {
-    .seller-layout:has(:is(.seller-orders, .seller-wallet-page)) .seller-header {
+    .seller-layout:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) .seller-header {
         gap: 12px;
         padding-inline: 12px;
     }
 
-    .seller-layout:has(:is(.seller-orders, .seller-wallet-page)) .seller-header__brand {
+    .seller-layout:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) .seller-header__brand {
         gap: 8px;
         font-size: 16px;
     }
 
-    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) {
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar {
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) .seller-sidebar {
         position: static;
         height: auto;
         padding: 6px 12px;
@@ -149,27 +149,27 @@
         border-bottom: 1px solid #e8e8e8;
     }
 
-    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar nav,
-    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar__group {
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) .seller-sidebar nav,
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) .seller-sidebar__group {
         display: flex;
         gap: 4px;
     }
 
-    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar nav {
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) .seller-sidebar nav {
         overflow-x: auto;
         scrollbar-width: thin;
         white-space: nowrap;
     }
 
-    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar__group {
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) .seller-sidebar__group {
         margin-top: 0;
     }
 
-    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page)) .seller-sidebar__group h2 {
+    .seller-layout__body:has(:is(.seller-orders, .seller-wallet-page, .seller-products)) .seller-sidebar__group h2 {
         display: none;
     }
 
-    .seller-content:has(> :is(.seller-orders, .seller-wallet-page)) {
+    .seller-content:has(> :is(.seller-orders, .seller-wallet-page, .seller-products)) {
         padding: 12px;
     }
 }

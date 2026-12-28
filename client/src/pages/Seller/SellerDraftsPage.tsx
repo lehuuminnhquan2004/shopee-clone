@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { deleteSellerDraft, getSellerDrafts, submitProductForReview } from "../../api/sellerProductApi";
-import type { SellerDraftPage, SellerDraftSummary } from "../../api/sellerProductApi";
+import type { SellerDraftPage } from "../../api/sellerProductApi";
 import { getApiErrorMessage } from "../../lib/api";
 import { formatVnd } from "../../lib/format";
 import "./SellerDraftsPage.css";
+import type { SellerDraftSummary } from "../../types/sellerProduct";
 
 export default function SellerDraftsPage() {
     const location = useLocation();

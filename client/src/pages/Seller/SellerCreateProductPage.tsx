@@ -10,7 +10,7 @@ import type {
     CreateSellerProductPayload,
     SellerDraft,
     UploadedProductImage,
-} from "../../api/sellerProductApi";
+} from "../../types/sellerProduct";
 import { getApiErrorMessage } from "../../lib/api";
 import SellerCategoryPicker from "../../components/seller/SellerCategoryPicker";
 import type { SellerShop } from "../../types/shop";

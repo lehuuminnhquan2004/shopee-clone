@@ -31,6 +31,7 @@ import AdminLayout from './components/admin/AdminLayout'
 import SearchResultsPage from './pages/SearchResultsPage'
 import AdminOrderReturnsPage from './pages/Admin/AdminOrderReturnsPage'
 import AdminPlatformWalletPage from './pages/Admin/AdminPlatformWalletPage'
+import { SellerProductsPage } from './pages/Seller/SellerProductsPage'
 
 function App() {
 
@@ -79,6 +80,7 @@ function App() {
               <Route path="products/new" element={<SellerCreateProductPage />} />
               <Route path="products/drafts" element={<SellerDraftsPage />} />
               <Route path="products/drafts/:productId/edit" element={<SellerEditDraftPage />} />
+              <Route path="products" element={<SellerProductsPage />} />
             </Route>
 
           </Route>

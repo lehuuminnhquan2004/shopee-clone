@@ -110,6 +110,9 @@ export default function SellerLayout() {
                         </div>
                         <div className="seller-sidebar__group">
                             <h2>Quản lý sản phẩm</h2>
+                            <NavLink to="/seller/products" end className="seller-sidebar__link">
+                                Tất cả sản phẩm
+                            </NavLink>
 
                             <NavLink to="/seller/products/new" className="seller-sidebar__link">
                                 Thêm sản phẩm

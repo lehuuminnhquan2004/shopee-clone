@@ -1,0 +1,90 @@
+export type UploadedProductImage = {
+    key: string;
+    url: string;
+};
+
+export type CreateSellerProductPayload = {
+    categoryId: string;
+    name: string;
+    description: string;
+    conditionType: "new" | "used";
+    weightGram: number;
+    lengthCm: number;
+    widthCm: number;
+    heightCm: number;
+    imageKeys: string[];
+    tiers: {
+        name: string;
+        options: string[];
+        optionImageKeys?: (string | null)[];
+    }[];
+    models: {
+        optionIndexes: number[];
+        sku: string | null;
+        gtin: string | null;
+        price: number;
+        stock: number;
+    }[];
+};
+
+export type CreatedSellerProduct = {
+    id: string;
+    slug: string;
+    status: "draft";
+};
+
+export type SellerDraftSummary = {
+    id: string;
+    name: string;
+    status: "draft" | "rejected";
+    updatedAt: string;
+    minPrice: string;
+    maxPrice: string;
+    imageUrl: string | null;
+};
+
+export type SellerDraft = {
+    id: string;
+    updatedAt: string;
+    name: string;
+    description: string | null;
+    categoryId: string;
+    categoryName: string;
+    conditionType: "new" | "used";
+    weightGram: number;
+    lengthCm: string | null;
+    widthCm: string | null;
+    heightCm: string | null;
+    images: UploadedProductImage[];
+    tiers: { name: string; options: { value: string; image: UploadedProductImage | null }[] }[];
+    models: { optionIndexes: number[]; price: string; stock: string; sku: string; gtin: string }[];
+};
+
+export type SellerProductStatus =
+    | "draft"
+    | "pending_review"
+    | "rejected"
+    | "active"
+    | "hidden"
+    | "banned";
+
+export type SellerProductSummary = {
+    id: string;
+    name: string;
+    status: SellerProductStatus;
+    minPrice: string;
+    maxPrice: string;
+    soldCount: number;
+    updatedAt: string;
+    imageUrl: string | null;
+    availableStock: number;
+};
+
+export type SellerProductsPageData = {
+    products: SellerProductSummary[];
+    pagination: {
+        page: number;
+        limit: number;
+        hasNextPage: boolean;
+    };
+};
