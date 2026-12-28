@@ -54,62 +54,113 @@
 }
 
 /* ===== Menu ===== */
-.account-sidebar nav {
-  padding: 0 16px;
+.account-sidebar {
+  width: 244px;
+  flex-shrink: 0;
+  padding: 16px 0;
+  border-radius: 16px;
+  background: #f1f4f9;
+  color: #334155;
 }
 
-.account-sidebar ul {
+.account-sidebar nav {
+  padding-inline: 12px;
+}
+
+.account-sidebar__section+.account-sidebar__section {
+  margin-top: 20px;
+}
+
+.account-sidebar__group {
+  margin: 0 0 6px;
+  padding-inline: 14px;
+  color: #526580;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.account-sidebar__list {
+  display: grid;
+  gap: 3px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.account-sidebar__group {
-  margin: 0 0 8px;
-  font-size: 15px;
-  font-weight: 600;
-  color: #333;
-}
-
-.account-sidebar__sub {
-  margin-bottom: 16px !important;
-  padding-left: 12px !important;
-}
-
-.account-sidebar__main {
-  padding-top: 16px !important;
-  border-top: 1px solid #efefef;
-}
-
-/* ===== Link ===== */
 .account-sidebar__link {
-  display: block;
-  padding: 8px 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  color: #334155;
   font-size: 14px;
-  color: #555;
   text-decoration: none;
-  transition: color 0.15s;
+}
+
+.account-sidebar__icon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
 }
 
 .account-sidebar__link:hover {
-  color: #2d7dee;
+  background: #e8eef7;
 }
 
-.account-sidebar__link--active {
-  color: #2d91ee;
-  font-weight: 600;
+.account-sidebar__link[aria-current="page"] {
+  background: #e6efff;
+  color: #174db8;
+  font-weight: 700;
 }
 
-/* Viền focus khi điều hướng bằng bàn phím */
+.account-sidebar__link[aria-current="page"]::before {
+  position: absolute;
+  inset-block: 9px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: #2573f5;
+  content: "";
+}
+
 .account-sidebar__link:focus-visible,
 .account-sidebar__edit:focus-visible {
-  outline: 2px solid #2da4ee;
+  outline: 2px solid #2573f5;
   outline-offset: 2px;
-  border-radius: 2px;
 }
 
-.account-sidebar__back {
-  display: none;
+
+
+/* Nut logout */
+
+.account-sidebar__logout-area {
+    margin-top: 18px;
+    padding: 12px;
+    border-top: 1px solid #dce4ef;
+}
+
+.account-sidebar__logout {
+    width: 100%;
+    color: #c52828;
+    text-align: left;
+    cursor: pointer;
+}
+
+.account-sidebar__logout {
+    border: 0;
+    background: transparent;
+}
+
+.account-sidebar__logout:not(:disabled):hover {
+    background: #fce9e9;
+}
+
+.account-sidebar__logout:disabled {
+    opacity: 0.65;
+    cursor: wait;
 }
 
 /* ===== Màn hình nhỏ ===== */

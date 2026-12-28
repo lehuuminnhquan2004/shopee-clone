@@ -1,0 +1,93 @@
+import type { Request, Response } from "express";
+import { prisma } from "../lib/prisma.js";
+import { parsePositiveInteger } from "../validators/seller-order.validator.js";
+import { getSellerProductDetail, listSellerProducts } from "../services/seller-product.service.js";
+import { parseProductId } from "../validators/product-id.validator.js";
+
+const SELLER_PRODUCT_STATUSES = [
+    "draft",
+    "pending_review",
+    "rejected",
+    "active",
+    "hidden",
+    "banned",
+] as const;
+
+
+async function findOwnedShop(req: Request, res: Response) {
+    const ownerId = req.authUser?.id;
+
+    if (ownerId === undefined) {
+        res.status(401).json({ message: "Vui lòng đăng nhập." });
+        return null;
+    }
+
+    const shop = await prisma.shop.findUnique({
+        where: { ownerId },
+        select: { id: true },
+    });
+
+    if (!shop) {
+        res.status(403).json({ message: "Bạn chưa sở hữu shop." });
+    }
+
+    return shop;
+}
+
+export async function getSellerProducts(req: Request, res: Response): Promise<void> {
+    const page = parsePositiveInteger(req.query.page, 1, 1000);
+    const limit = parsePositiveInteger(req.query.limit, 20, 50);
+
+    if (page === null || limit === null) {
+        res.status(400).json({ message: "Trang hoặc số sản phẩm mỗi trang không hợp lệ." });
+        return;
+    }
+
+    const rawStatus = req.query.status;
+    const status = SELLER_PRODUCT_STATUSES.find((value) => value === rawStatus);
+
+    if (rawStatus !== undefined && status === undefined) {
+        res.status(400).json({ message: "Trạng thái sản phẩm không hợp lệ." });
+        return;
+    }
+
+    try {
+        const shop = await findOwnedShop(req, res);
+        if (!shop) return;
+
+        const result = await listSellerProducts(shop.id, page, limit, status);
+        res.json(result);
+    } catch (error) {
+        console.error("Lấy danh sách sản phẩm của shop thất bại:", error);
+        res.status(500).json({ message: "Không thể tải danh sách sản phẩm." });
+    }
+}
+
+export async function getSellerProduct(
+    req: Request,
+    res: Response,
+): Promise<void> {
+    const productId = parseProductId(req.params.productId);
+
+    if (productId === null) {
+        res.status(400).json({ message: "ID sản phẩm không hợp lệ." });
+        return;
+    }
+
+    try {
+        const shop = await findOwnedShop(req, res);
+        if (!shop) return;
+
+        const product = await getSellerProductDetail(shop.id, productId);
+
+        if (!product) {
+            res.status(404).json({ message: "Không tìm thấy sản phẩm." });
+            return;
+        }
+
+        res.json(product);
+    } catch (error) {
+        console.error("Lấy chi tiết sản phẩm của shop thất bại:", error);
+        res.status(500).json({ message: "Không thể tải chi tiết sản phẩm." });
+    }
+}

@@ -20,7 +20,7 @@ type ValidationResult =
         message: string;
     };
 
-function parsePositiveInteger(
+export function parsePositiveInteger(
     value: unknown,
     defaultValue: number,
     maxValue: number,

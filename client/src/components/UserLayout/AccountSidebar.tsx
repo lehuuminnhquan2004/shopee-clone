@@ -1,29 +1,60 @@
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useNavigate } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 import './AccountSidebar.css'
-import { FiArrowLeft } from "react-icons/fi";
+import { FiArrowLeft, FiCreditCard, FiLogOut, FiMapPin, FiShoppingBag, FiUser } from "react-icons/fi";
+import type { IconType } from "react-icons";
+import { useState } from "react";
+import { logout } from "../../api/authApi";
+import { getApiErrorMessage } from "../../lib/api";
 
-type MenuItem = {
-    label: string,
-    to: string,
-}
 
-const ACCOUNT_ITEMS: MenuItem[] = [
-    { label: "Hồ sơ", to: "/account/profile" },
-    { label: "Ví của tôi", to: "/account/wallet" },
-    { label: "Địa chỉ", to: "/account/address" },
-    { label: "Đổi mật khẩu", to: "/account/password" },
-]
-const TOP_ITEMS: MenuItem[] = [
-    { label: "Đơn mua", to: "/account/purchase" },
-    { label: "Kho voucher", to: "/account/voucher" },
-]
+type MenuGroup = {
+    label: string;
+    items: { label: string; to: string; icon: IconType }[];
+};
+
+const MENU_GROUPS: MenuGroup[] = [
+    {
+        label: "Tài khoản",
+        items: [
+            { label: "Hồ sơ", to: "/account/profile", icon: FiUser },
+            { label: "Địa chỉ", to: "/account/address", icon: FiMapPin },
+        ],
+    },
+    {
+        label: "Mua sắm và thanh toán",
+        items: [
+            { label: "Đơn mua", to: "/account/purchase", icon: FiShoppingBag },
+            { label: "Ví của tôi", to: "/account/wallet", icon: FiCreditCard },
+        ],
+    },
+];
 
 export function AccountSidebar() {
-    const { session } = useAuth()
+    const navigate = useNavigate();
+    const { session, setSession } = useAuth();
+    const [logingout, setLogingout] = useState(false);
+    const [logoutError, setLogoutError] = useState<string | null>(null);
+
     const user = session?.user
 
     const avatarUrl = user?.avatarUrl ?? undefined;
+
+    async function handleLogout() {
+        if (logingout) return;
+        setLogingout(true)
+        setLogoutError(null)
+
+        try {
+            await logout();
+            setSession(null)
+            navigate('/', { replace: true })
+        } catch (error) {
+            setLogoutError(getApiErrorMessage(error, 'lỗi không xác định'))
+        } finally {
+            setLogingout(false);
+        }
+    }
     return (
         <aside className="account-sidebar">
             <div className="account-sidebar__user">
@@ -41,44 +72,45 @@ export function AccountSidebar() {
                 />
                 <div className="account-sidebar__info">
                     <strong className="account-sidebar__name">{user?.username ?? "Tài khoản"}</strong>
-                    <NavLink to="/user/profile" className="account-sidebar__edit">
+                    <NavLink to="/account/profile" className="account-sidebar__edit">
                         Sửa hồ sơ
                     </NavLink>
                 </div>
             </div>
 
             <nav aria-label="Menu tài khoản">
-                <p className="account-sidebar__group">Tài khoản của tôi</p>
-                <ul className="account-sidebar__sub">
-                    {ACCOUNT_ITEMS.map((item) => (
-                        <li key={item.to}>
-                            <NavLink
-                                to={item.to}
-                                className={({ isActive }) =>
-                                    `account-sidebar__link ${isActive ? "account-sidebar__link--active" : ""}`
-                                }
-                            >
-                                {item.label}
-                            </NavLink>
-                        </li>
-                    ))}
-                </ul>
+                {MENU_GROUPS.map((group) => (
+                    <div className="account-sidebar__section" key={group.label}>
+                        <p className="account-sidebar__group">{group.label}</p>
 
-                <ul className="account-sidebar__main">
-                    {TOP_ITEMS.map((item) => (
-                        <li key={item.to}>
-                            <NavLink
-                                to={item.to}
-                                className={({ isActive }) =>
-                                    `account-sidebar__link ${isActive ? "account-sidebar__link--active" : ""}`
-                                }
-                            >
-                                {item.label}
-                            </NavLink>
-                        </li>
-                    ))}
-                </ul>
+                        <ul className="account-sidebar__list">
+                            {group.items.map(({ label, to, icon: Icon }) => (
+                                <li key={to}>
+                                    <NavLink to={to} className="account-sidebar__link">
+                                        <Icon className="account-sidebar__icon" aria-hidden="true" />
+                                        <span>{label}</span>
+                                    </NavLink>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ))}
             </nav>
+
+            <div className="account-sidebar__logout-area">
+                <button
+                    type="button"
+                    className="account-sidebar__link account-sidebar__logout"
+                    onClick={() => void handleLogout()}
+                    disabled={logingout}
+                >
+                    <FiLogOut className="account-sidebar__icon" aria-hidden="true" />
+                    <span>{logingout ? "Đang đăng xuất…" : "Đăng xuất"}</span>
+                </button>
+
+                {logoutError && <p role="alert">{logoutError}</p>}
+            </div>
+
         </aside>
     );
 }

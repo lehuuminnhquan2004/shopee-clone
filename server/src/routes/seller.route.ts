@@ -9,6 +9,7 @@ import { uploadProductImage } from "../controllers/seller-product-image.controll
 import { createSellerProductHandler, submitSellerProductForReview, updateSellerDraftHandler } from "../controllers/seller-product.controller.js";
 import { deleteSellerDraft, getSellerDraft, getSellerDrafts } from "../controllers/seller-product-draft.controller.js";
 import { validateConfirmReceivedOrderId } from "../middlewares/validateConfirmReceivedOrderId.js";
+import { getSellerProduct, getSellerProducts } from "../controllers/seller-product-management.controller.js";
 
 export const sellerRouter = Router();
 
@@ -21,6 +22,7 @@ sellerRouter.get("/wallet/settlements", getSellerWalletSettlements);
 sellerRouter.get("/orders", getSellerOrders);
 sellerRouter.patch("/orders/:orderId/confirm",confirmSellerOrder);
 sellerRouter.post("/orders/:orderId/shipment",prepareSellerOrder);
+sellerRouter.get("/orders/:orderId/return-request",validateConfirmReceivedOrderId,getSellerOrderReturn);
 sellerRouter.post("/products/images",
     requireActiveOwnedShop,
     productImageUploader.single("image"),
@@ -39,8 +41,9 @@ sellerRouter.patch("/products/:productId/submit-review",
     requireActiveOwnedShop,
     submitSellerProductForReview,
 );
-sellerRouter.get(
-    "/orders/:orderId/return-request",
-    validateConfirmReceivedOrderId,
-    getSellerOrderReturn,
-);
+sellerRouter.get("/products", getSellerProducts);
+sellerRouter.get("/products/:productId", getSellerProduct);
+
+
+
+

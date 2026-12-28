@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "../lib/prisma.js";
 import { toPublicUrl } from "../lib/uploadUrl.js";
-import type { Prisma } from "../generated/prisma/client.js";
+import type { Prisma, ProductStatus } from "../generated/prisma/client.js";
 import type {
     CreateSellerProductInput,
 } from "../validators/seller-product.validator.js";
@@ -96,10 +96,14 @@ export async function createSellerProduct(
                     id: draft.id,
                     updatedAt: draft.updatedAt,
                     orderItems: { none: {} },
-                    models: { none: { OR: [
-                        { cartItems: { some: {} } },
-                        { orderItems: { some: {} } },
-                    ] } },
+                    models: {
+                        none: {
+                            OR: [
+                                { cartItems: { some: {} } },
+                                { orderItems: { some: {} } },
+                            ]
+                        }
+                    },
                 },
                 data: { ...productData, status: "draft" },
             });
@@ -239,4 +243,133 @@ export async function createSellerProduct(
             status: product.status,
         };
     });
+}
+
+
+export async function listSellerProducts(
+    shopId: bigint,
+    page: number,
+    limit: number,
+    status?: Exclude<ProductStatus, "deleted">,
+) {
+    const rows = await prisma.product.findMany({
+        where: {
+            shopId,
+            deletedAt: null,
+            status: status ?? { not: "deleted" },
+        },
+        orderBy: { id: "desc" },
+        skip: (page - 1) * limit,
+        take: limit + 1,
+        select: {
+            id: true,
+            name: true,
+            status: true,
+            minPrice: true,
+            maxPrice: true,
+            soldCount: true,
+            updatedAt: true,
+            images: {
+                take: 1,
+                orderBy: [{ position: "asc" }, { id: "asc" }],
+                select: { url: true },
+            },
+            models: {
+                where: { status: "active" },
+                select: {
+                    inventory: {
+                        select: {
+                            stock: true,
+                            reservedStock: true,
+                        },
+                    },
+                },
+            },
+        },
+    });
+
+    const products = rows.slice(0, limit);
+
+    return {
+        products: products.map(({ images, models, ...product }) => {
+            const availableStock = models.reduce((sum, { inventory }) => {
+                if (!inventory) return sum;
+
+                return sum + Math.max(0, inventory.stock - inventory.reservedStock);
+            }, 0);
+
+            return {
+                ...product,
+                id: product.id.toString(),
+                minPrice: product.minPrice.toString(),
+                maxPrice: product.maxPrice.toString(),
+                imageUrl: images[0]?.url ?? null,
+                availableStock,
+            };
+        }),
+        pagination: {
+            page,
+            limit,
+            hasNextPage: rows.length > limit,
+        },
+    };
+}
+
+export async function getSellerProductDetail(shopId: bigint, productId: bigint) {
+    const product = await prisma.product.findFirst({
+        where: { id: productId, shopId, deletedAt: null, status: { not: "deleted" } },
+        select: {
+            id: true,
+            name: true,
+            description: true,
+            status: true,
+            updatedAt: true,
+            category: { select: { id: true, name: true } },
+            images: {
+                orderBy: [{ position: "asc" }, { id: "asc" }],
+                select: { id: true, url: true, position: true },
+            },
+            models: {
+                orderBy: { id: "asc" },
+                select: {
+                    id: true,
+                    sku: true,
+                    name: true,
+                    price: true,
+                    status: true,
+                    inventory: { select: { stock: true, reservedStock: true } },
+                },
+            },
+        },
+    });
+
+
+    if (!product) return null;
+
+    const images = product.images.map((image) => ({
+        id: image.id.toString(),
+        url: toPublicUrl(image.url) ?? image.url,
+        position: image.position,
+        key: getDraftImageKey(image.url, shopId),
+    }));
+
+    const imageKeys = images.flatMap(({ key }) => key === null ? [] : [key]);
+
+    return {
+        ...product,
+        id: product.id.toString(),
+        category: product.category && {
+            ...product.category,
+            id: product.category.id.toString(),
+        },
+        images,
+        imageKeys,
+        models: product.models.map(({ inventory, ...model }) => ({
+            ...model,
+            id: model.id.toString(),
+            price: model.price.toString(),
+            stock: inventory?.stock ?? 0,
+            reservedStock: inventory?.reservedStock ?? 0,
+        })),
+    };
 }
