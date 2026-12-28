@@ -310,7 +310,7 @@ export async function listSellerProducts(
         pagination: {
             page,
             limit,
-            hasNextPage: rows.length > limit,
+            hasNextPage: rows.length > limit && page < 1000,
         },
     };
 }
@@ -372,4 +372,95 @@ export async function getSellerProductDetail(shopId: bigint, productId: bigint) 
             reservedStock: inventory?.reservedStock ?? 0,
         })),
     };
+}
+
+type SellerProductTarget = {
+    productId: bigint;
+    shopId: bigint;
+    ownerId: bigint;
+};
+
+export type SellerProductVisibilityAction = "hide" | "show";
+
+function ownedProductWhere({
+    productId,
+    shopId,
+    ownerId,
+}: SellerProductTarget): Prisma.ProductWhereInput {
+    return {
+        id: productId,
+        shopId,
+        shop: { ownerId },
+        deletedAt: null,
+        status: { not: "deleted" },
+    };
+}
+
+export async function setSellerProductVisibility(
+    target: SellerProductTarget,
+    action: SellerProductVisibilityAction,
+) {
+    const fromStatus = action === "hide" ? "active" : "hidden";
+    const toStatus = action === "hide" ? "hidden" : "active";
+    const ownedWhere = ownedProductWhere(target);
+
+    const result = await prisma.product.updateMany({
+        where: {
+            ...ownedWhere,
+            status: fromStatus,
+            shop: { ownerId: target.ownerId, status: "active" },
+            ...(action === "show"
+                ? { category: { isActive: true, isLeaf: true } }
+                : {}),
+        },
+        data: { status: toStatus },
+    });
+
+    if (result.count === 1) {
+        return { id: target.productId.toString(), status: toStatus };
+    }
+
+    const product = await prisma.product.findFirst({
+        where: ownedWhere,
+        select: { id: true },
+    });
+
+    if (!product) {
+        throw new SellerProductError(
+            404,
+            "PRODUCT_NOT_FOUND",
+            "Không tìm thấy sản phẩm.",
+        );
+    }
+
+    throw new SellerProductError(
+        409,
+        "PRODUCT_VISIBILITY_CONFLICT",
+        action === "show"
+            ? "Sản phẩm không còn đủ điều kiện để hiện lại. Hãy tải lại danh sách."
+            : "Sản phẩm không còn ở trạng thái đang bán. Hãy tải lại danh sách.",
+    );
+}
+
+export async function softDeleteSellerProduct(
+    target: SellerProductTarget,
+): Promise<void> {
+    const result = await prisma.product.updateMany({
+        where: {
+            ...ownedProductWhere(target),
+            shop: { ownerId: target.ownerId, status: "active" },
+        },
+        data: {
+            status: "deleted",
+            deletedAt: new Date(),
+        },
+    });
+
+    if (result.count === 0) {
+        throw new SellerProductError(
+            404,
+            "PRODUCT_NOT_FOUND",
+            "Không tìm thấy sản phẩm.",
+        );
+    }
 }

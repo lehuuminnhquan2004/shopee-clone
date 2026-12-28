@@ -1,7 +1,13 @@
 import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { parsePositiveInteger } from "../validators/seller-order.validator.js";
-import { getSellerProductDetail, listSellerProducts } from "../services/seller-product.service.js";
+import {
+    getSellerProductDetail,
+    listSellerProducts,
+    SellerProductError,
+    setSellerProductVisibility,
+    softDeleteSellerProduct,
+} from "../services/seller-product.service.js";
 import { parseProductId } from "../validators/product-id.validator.js";
 
 const SELLER_PRODUCT_STATUSES = [
@@ -89,5 +95,83 @@ export async function getSellerProduct(
     } catch (error) {
         console.error("Lấy chi tiết sản phẩm của shop thất bại:", error);
         res.status(500).json({ message: "Không thể tải chi tiết sản phẩm." });
+    }
+}
+
+function readSellerProductTarget(req: Request, res: Response) {
+    const productId = parseProductId(req.params.productId);
+
+    if (productId === null) {
+        res.status(400).json({ message: "ID sản phẩm không hợp lệ." });
+        return null;
+    }
+
+    const ownerId = req.authUser?.id;
+    const shopId: unknown = res.locals.shopId;
+
+    if (ownerId === undefined) {
+        res.status(401).json({ message: "Vui lòng đăng nhập." });
+        return null;
+    }
+
+    if (typeof shopId !== "bigint") {
+        res.status(403).json({ message: "Bạn cần có shop đang hoạt động." });
+        return null;
+    }
+
+    return { productId, shopId, ownerId };
+}
+
+function respondProductMutationError(
+    res: Response,
+    error: unknown,
+    fallback: string,
+) {
+    if (error instanceof SellerProductError) {
+        res.status(error.status).json({
+            code: error.code,
+            message: error.message,
+        });
+        return;
+    }
+
+    console.error(fallback, error);
+    res.status(500).json({ message: fallback });
+}
+
+export async function updateSellerProductVisibility(
+    req: Request,
+    res: Response,
+): Promise<void> {
+    const target = readSellerProductTarget(req, res);
+    if (!target) return;
+
+    const action: unknown = req.body?.action;
+
+    if (action !== "hide" && action !== "show") {
+        res.status(400).json({ message: "Thao tác phải là hide hoặc show." });
+        return;
+    }
+
+    try {
+        const product = await setSellerProductVisibility(target, action);
+        res.json(product);
+    } catch (error) {
+        respondProductMutationError(res, error, "Không thể đổi trạng thái sản phẩm.");
+    }
+}
+
+export async function deleteSellerProduct(
+    req: Request,
+    res: Response,
+): Promise<void> {
+    const target = readSellerProductTarget(req, res);
+    if (!target) return;
+
+    try {
+        await softDeleteSellerProduct(target);
+        res.status(204).end();
+    } catch (error) {
+        respondProductMutationError(res, error, "Không thể xóa sản phẩm.");
     }
 }
