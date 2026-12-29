@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router";
-import { getSellerProductDetail } from "../../api/sellerProductApi";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useOutletContext, useParams } from "react-router";
+import { getSellerProductDetail, updateSellerModelCommerce } from "../../api/sellerProductApi";
 import { getApiErrorMessage } from "../../lib/api";
 import { formatVnd } from "../../lib/format";
-import type { SellerProductDetail, SellerProductStatus } from "../../types/sellerProduct";
+import type { SellerProductDetail, SellerProductModelDetail, SellerProductStatus } from "../../types/sellerProduct";
 import "./SellerProductDetailPage.css";
+import type { SellerShop } from "../../types/shop";
 
 const PRODUCT_STATUS_LABELS: Record<SellerProductStatus, string> = {
     draft: "Bản nháp",
@@ -37,12 +38,37 @@ type LoadResult = {
         { data: SellerProductDetail } |
         { error: string }
     );
+type ModelEdit = {
+    productId: string;
+    modelId: string;
+    price: string;
+    stock: string;
+    initialPrice: string;
+    initialStock: number;
+};
+
+function readFormInteger(raw: string, min: number, max: number): number | null {
+    const text = raw.trim();
+    if (!/^\d+$/.test(text)) return null;
+
+    const value = Number(text);
+    return Number.isSafeInteger(value) && value >= min && value <= max
+        ? value
+        : null;
+}
 
 export default function SellerProductDetailPage() {
     const { productId } = useParams();
     const { search } = useLocation();
     const [attempt, setAttempt] = useState(0);
     const [result, setResult] = useState<LoadResult | null>(null);
+
+    const { shop } = useOutletContext<{ shop: SellerShop }>();
+    const [editing, setEditing] = useState<ModelEdit | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
+    const [saveNotice, setSaveNotice] = useState("");
+    const savingRef = useRef(false);
 
     useEffect(() => {
         if (!productId) return;
@@ -73,6 +99,114 @@ export default function SellerProductDetailPage() {
         : null;
     const product = current && "data" in current ? current.data : null;
 
+    const hasOpenEdit =
+        product !== null &&
+        editing?.productId === product.id &&
+        product.models.some(
+            (model) => model.id === editing.modelId && model.status === "active",
+        );
+
+    function startEditing(id: string, model: SellerProductModelDetail) {
+        if (savingRef.current || hasOpenEdit) return;
+
+        setEditing({
+            productId: id,
+            modelId: model.id,
+            price: model.price,
+            stock: String(model.stock),
+            initialPrice: model.price,
+            initialStock: model.stock,
+        });
+        setSaveError("");
+        setSaveNotice("");
+    }
+
+    function reloadStock() {
+        if (savingRef.current) return;
+
+        setSaveError("");
+        setAttempt((value) => value + 1);
+    }
+
+    async function handleSave(
+        event: FormEvent<HTMLFormElement>,
+        model: SellerProductModelDetail,
+    ) {
+        event.preventDefault();
+
+        if (
+            savingRef.current ||
+            !product ||
+            !editing ||
+            editing.productId !== product.id ||
+            editing.modelId !== model.id ||
+            shop.status !== "active" ||
+            (product.status !== "active" && product.status !== "hidden") ||
+            model.status !== "active"
+        ) {
+            return;
+        }
+
+        setSaveError("");
+        setSaveNotice("");
+
+        const payload: { price?: number; stock?: number } = {};
+
+        if (editing.price.trim() !== editing.initialPrice) {
+            const price = readFormInteger(editing.price, 1_000, 100_000_000);
+
+            if (price === null) {
+                setSaveError("Giá bán phải là số nguyên từ 1.000 đến 100.000.000 đồng.");
+                return;
+            }
+
+            if (price !== Number(editing.initialPrice)) {
+                payload.price = price;
+            }
+        }
+
+        if (editing.stock.trim() !== String(editing.initialStock)) {
+            const stock = readFormInteger(editing.stock, 0, 100_000);
+
+            if (stock === null) {
+                setSaveError("Tồn thực phải là số nguyên từ 0 đến 100.000.");
+                return;
+            }
+
+            if (stock !== editing.initialStock) {
+                if (stock < model.reservedStock) {
+                    setSaveError(
+                        `Tồn thực không được thấp hơn số đang giữ (${model.reservedStock}).`,
+                    );
+                    return;
+                }
+
+                payload.stock = stock;
+            }
+        }
+
+        if (payload.price === undefined && payload.stock === undefined) {
+            setSaveError("Bạn chưa thay đổi giá hoặc tồn kho.");
+            return;
+        }
+
+        savingRef.current = true;
+        setSaving(true);
+
+        try {
+            await updateSellerModelCommerce(product.id, model.id, payload);
+
+            setEditing(null);
+            setSaveNotice("Đã lưu giá và tồn kho.");
+            setAttempt((value) => value + 1);
+        } catch (error) {
+            setSaveError(getApiErrorMessage(error, "Không thể lưu giá và tồn kho."));
+        } finally {
+            savingRef.current = false;
+            setSaving(false);
+        }
+    }
+
     return (
         <section className="seller-product-detail" aria-labelledby="seller-product-detail-title">
             <header className="seller-product-detail__header">
@@ -93,6 +227,7 @@ export default function SellerProductDetailPage() {
                     </button>
                 </div>
             )}
+            {saveNotice && <p role="status">{saveNotice}</p>}
 
             {product && (
                 <>
@@ -193,22 +328,131 @@ export default function SellerProductDetailPage() {
                                             <th scope="col">Tồn thực</th>
                                             <th scope="col">Đang giữ</th>
                                             <th scope="col">Tồn khả dụng</th>
+                                            <th scope="col">Thao tác</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {product.models.map((model) => (
-                                            <tr key={model.id}>
-                                                <th scope="row">{model.name || "Mặc định"}</th>
-                                                <td>{model.sku ?? "—"}</td>
-                                                <td>{model.gtin ?? "—"}</td>
-                                                <td>{MODEL_STATUS_LABELS[model.status]}</td>
-                                                <td>{formatVnd(model.originalPrice)}</td>
-                                                <td>{formatVnd(model.price)}</td>
-                                                <td>{model.stock}</td>
-                                                <td>{model.reservedStock}</td>
-                                                <td>{Math.max(0, model.stock - model.reservedStock)}</td>
-                                            </tr>
-                                        ))}
+                                        {product.models.map((model) => {
+                                            const rowEdit =
+                                                editing?.productId === product.id && editing.modelId === model.id
+                                                    ? editing
+                                                    : null;
+
+                                            const canEdit =
+                                                shop.status === "active" &&
+                                                (product.status === "active" || product.status === "hidden") &&
+                                                model.status === "active";
+
+                                            const hasChanges = rowEdit !== null && (
+                                                rowEdit.price.trim() !== rowEdit.initialPrice ||
+                                                rowEdit.stock.trim() !== String(rowEdit.initialStock)
+                                            );
+
+                                            return (
+                                                <Fragment key={model.id}>
+                                                    <tr>
+                                                        <th scope="row">{model.name || "Mặc định"}</th>
+                                                        <td>{model.sku ?? "—"}</td>
+                                                        <td>{model.gtin ?? "—"}</td>
+                                                        <td>{MODEL_STATUS_LABELS[model.status]}</td>
+                                                        <td>{formatVnd(model.originalPrice)}</td>
+                                                        <td>{formatVnd(model.price)}</td>
+                                                        <td>{model.stock}</td>
+                                                        <td>{model.reservedStock}</td>
+                                                        <td>{Math.max(0, model.stock - model.reservedStock)}</td>
+
+                                                        <td>
+                                                            {canEdit && (
+                                                                <button
+                                                                    type="button"
+                                                                    aria-expanded={rowEdit !== null}
+                                                                    disabled={saving || hasOpenEdit}
+                                                                    onClick={() => startEditing(product.id, model)}
+                                                                >
+                                                                    Sửa giá / kho
+                                                                </button>
+                                                            )}
+                                                        </td>
+                                                    </tr>
+
+                                                    {rowEdit && canEdit && (
+                                                        <tr className="seller-product-detail__edit-row">
+                                                            <td colSpan={10}>
+                                                                <form
+                                                                    className="seller-product-detail__edit-form"
+                                                                    onSubmit={(event) => void handleSave(event, model)}
+                                                                    aria-busy={saving}
+                                                                >
+                                                                    <label>
+                                                                        Giá bán (₫)
+                                                                        <input
+                                                                            type="text"
+                                                                            inputMode="numeric"
+                                                                            value={rowEdit.price}
+                                                                            disabled={saving}
+                                                                            onChange={(event) => {
+                                                                                const price = event.target.value;
+                                                                                setEditing((current) =>
+                                                                                    current ? { ...current, price } : null,
+                                                                                );
+                                                                                setSaveError("");
+                                                                            }}
+                                                                        />
+                                                                    </label>
+
+                                                                    <label>
+                                                                        Tồn thực
+                                                                        <input
+                                                                            type="text"
+                                                                            inputMode="numeric"
+                                                                            value={rowEdit.stock}
+                                                                            disabled={saving}
+                                                                            onChange={(event) => {
+                                                                                const stock = event.target.value;
+                                                                                setEditing((current) =>
+                                                                                    current ? { ...current, stock } : null,
+                                                                                );
+                                                                                setSaveError("");
+                                                                            }}
+                                                                        />
+                                                                        <small>Đang giữ: {model.reservedStock}</small>
+                                                                    </label>
+
+                                                                    {saveError && (
+                                                                        <div className="seller-product-detail__edit-feedback">
+                                                                            <p role="alert">{saveError}</p>
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={saving}
+                                                                                onClick={reloadStock}
+                                                                            >
+                                                                                Tải lại số kho
+                                                                            </button>
+                                                                        </div>
+                                                                    )}
+
+                                                                    <div className="seller-product-detail__edit-actions">
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={saving}
+                                                                            onClick={() => {
+                                                                                setEditing(null);
+                                                                                setSaveError("");
+                                                                            }}
+                                                                        >
+                                                                            Hủy
+                                                                        </button>
+                                                                        <button type="submit" disabled={saving || !hasChanges}>
+                                                                            {saving ? "Đang lưu…" : "Lưu"}
+                                                                        </button>
+                                                                    </div>
+                                                                </form>
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                </Fragment>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
                             </div>
