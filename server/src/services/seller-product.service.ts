@@ -511,7 +511,8 @@ export async function updateSellerModelCommerce(
                 id: modelId,
                 productId,
                 shopId,
-            }, select: { status: true },
+            },
+            select: { status: true, price: true, originalPrice: true },
         })
 
         if (!model) {
@@ -522,7 +523,19 @@ export async function updateSellerModelCommerce(
             throw new SellerProductError(409, "MODEL_NOT_ACTIVE", "Biến thể đang tắt.");
         }
 
-        //Thay đổi tồn kho hoặc giá
+        if (input.price !== undefined || input.originalPrice !== undefined) {
+            const price = input.price ?? model.price;
+            const originalPrice = input.originalPrice ?? model.originalPrice;
+
+            if (price > originalPrice) {
+                throw new SellerProductError(
+                    400,
+                    "INVALID_PRICE_RANGE",
+                    "Giá bán không được cao hơn giá gốc.",
+                );
+            }
+        }
+
         if (input.stock !== undefined) {
             const result = await tx.inventory.updateMany({
                 where: {
@@ -552,12 +565,19 @@ export async function updateSellerModelCommerce(
             }
         }
 
-        if (input.price !== undefined || input.sku !== undefined) {
+        if (
+            input.price !== undefined ||
+            input.originalPrice !== undefined ||
+            input.sku !== undefined
+        ) {
             await tx.productModel.update({
                 where: { id: modelId },
                 data: {
                     ...(input.price !== undefined
-                        ? { price: input.price, originalPrice: input.price }
+                        ? { price: input.price }
+                        : {}),
+                    ...(input.originalPrice !== undefined
+                        ? { originalPrice: input.originalPrice }
                         : {}),
                     ...(input.sku !== undefined ? { sku: input.sku } : {}),
                 },
@@ -585,6 +605,7 @@ export async function updateSellerModelCommerce(
             select: {
                 sku: true,
                 price: true,
+                originalPrice: true,
                 inventory: { select: { stock: true, reservedStock: true } },
             },
         });
@@ -592,6 +613,7 @@ export async function updateSellerModelCommerce(
             id: modelId.toString(),
             sku: updated.sku,
             price: updated.price.toString(),
+            originalPrice: updated.originalPrice.toString(),
             stock: updated.inventory?.stock ?? 0,
             reservedStock: updated.inventory?.reservedStock ?? 0,
         };

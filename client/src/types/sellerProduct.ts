@@ -103,6 +103,7 @@ export type SellerProductModelDetail = {
 
 export type UpdateSellerModelCommercePayload = {
     price?: number;
+    originalPrice?: number;
     stock?: number;
     sku?: string | null;
 };

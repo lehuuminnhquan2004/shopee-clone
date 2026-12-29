@@ -298,6 +298,7 @@ export function parseCreateSellerProduct(body: unknown): CreateSellerProductInpu
 
 export type UpdateSellerModelCommerceInput = {
     price?: bigint;
+    originalPrice?: bigint;
     stock?: number;
     sku?: string | null;
 };
@@ -308,13 +309,14 @@ export function parseSellerModelCommerce(
     const input = readObject(body, "body");
 
     if (Object.keys(input).some(
-        (key) => key !== "price" && key !== "stock" && key !== "sku",
+        (key) => key !== "price" && key !== "originalPrice" && key !== "stock" && key !== "sku",
     )) {
         invalid("body", "Chỉ được cập nhật giá, tồn kho và SKU.");
     }
 
     if (
         input.price === undefined &&
+        input.originalPrice === undefined &&
         input.stock === undefined &&
         input.sku === undefined
     ) {
@@ -325,6 +327,9 @@ export function parseSellerModelCommerce(
         price: input.price === undefined
             ? undefined
             : BigInt(readInteger(input.price, "price", 1_000, 100_000_000)),
+        originalPrice: input.originalPrice === undefined
+            ? undefined
+            : BigInt(readInteger(input.originalPrice, "originalPrice", 1_000, 100_000_000)),
         stock: input.stock === undefined
             ? undefined
             : readInteger(input.stock, "stock", 0, 100_000),

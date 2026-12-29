@@ -43,9 +43,11 @@ type ModelEdit = {
     productId: string;
     modelId: string;
     price: string;
+    originalPrice: string;
     stock: string;
     sku: string;
     initialPrice: string;
+    initialOriginalPrice: string;
     initialStock: number;
     initialSku: string | null;
 };
@@ -116,9 +118,11 @@ export default function SellerProductDetailPage() {
             productId: id,
             modelId: model.id,
             price: model.price,
+            originalPrice: model.originalPrice,
             stock: String(model.stock),
             sku: model.sku ?? "",
             initialPrice: model.price,
+            initialOriginalPrice: model.originalPrice,
             initialStock: model.stock,
             initialSku: model.sku,
         });
@@ -170,6 +174,29 @@ export default function SellerProductDetailPage() {
             }
         }
 
+        if (editing.originalPrice.trim() !== editing.initialOriginalPrice) {
+            const originalPrice = readFormInteger(editing.originalPrice, 1_000, 100_000_000);
+
+            if (originalPrice === null) {
+                setSaveError("Giá gốc phải là số nguyên từ 1.000 đến 100.000.000 đồng.");
+                return;
+            }
+
+            if (originalPrice !== Number(editing.initialOriginalPrice)) {
+                payload.originalPrice = originalPrice;
+            }
+        }
+
+        if (payload.price !== undefined || payload.originalPrice !== undefined) {
+            const price = BigInt(payload.price ?? model.price);
+            const originalPrice = BigInt(payload.originalPrice ?? model.originalPrice);
+
+            if (price > originalPrice) {
+                setSaveError("Giá bán không được cao hơn giá gốc.");
+                return;
+            }
+        }
+
         if (editing.stock.trim() !== String(editing.initialStock)) {
             const stock = readFormInteger(editing.stock, 0, 100_000);
 
@@ -204,7 +231,12 @@ export default function SellerProductDetailPage() {
             }
         }
 
-        if (payload.price === undefined && payload.stock === undefined && payload.sku === undefined) {
+        if (
+            payload.price === undefined &&
+            payload.originalPrice === undefined &&
+            payload.stock === undefined &&
+            payload.sku === undefined
+        ) {
             setSaveError("Bạn chưa thay đổi giá, tồn kho hoặc SKU.");
             return;
         }
@@ -364,6 +396,7 @@ export default function SellerProductDetailPage() {
 
                                             const hasChanges = rowEdit !== null && (
                                                 rowEdit.price.trim() !== rowEdit.initialPrice ||
+                                                rowEdit.originalPrice.trim() !== rowEdit.initialOriginalPrice ||
                                                 rowEdit.stock.trim() !== String(rowEdit.initialStock) ||
                                                 rowEdit.sku.trim() !== (rowEdit.initialSku ?? "")
                                             );
@@ -403,6 +436,23 @@ export default function SellerProductDetailPage() {
                                                                     onSubmit={(event) => void handleSave(event, model)}
                                                                     aria-busy={saving}
                                                                 >
+                                                                    <label>
+                                                                        Giá gốc (₫)
+                                                                        <input
+                                                                            type="text"
+                                                                            inputMode="numeric"
+                                                                            value={rowEdit.originalPrice}
+                                                                            disabled={saving}
+                                                                            onChange={(event) => {
+                                                                                const originalPrice = event.target.value;
+                                                                                setEditing((current) =>
+                                                                                    current ? { ...current, originalPrice } : null,
+                                                                                );
+                                                                                setSaveError("");
+                                                                            }}
+                                                                        />
+                                                                    </label>
+
                                                                     <label>
                                                                         Giá bán (₫)
                                                                         <input
