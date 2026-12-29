@@ -477,3 +477,113 @@ export async function softDeleteSellerProduct(
         );
     }
 }
+
+export async function updateSellerModelCommerce(
+    target: SellerProductTarget,
+    modelId: bigint,
+    input: { price?: bigint; stock?: number },
+) {
+    const { productId, shopId, ownerId } = target
+
+    return prisma.$transaction(async (tx) => {
+        //Khoa product
+        const [product] = await tx.$queryRaw<{ status: string }[]>`
+            SELECT p."status"
+            FROM "products" AS p
+            INNER JOIN "shops" AS s ON s."id" = p."shop_id"
+            WHERE p."id" = ${productId}
+              AND p."shop_id" = ${shopId}
+              AND s."owner_id" = ${ownerId}
+              AND s."status" = 'active'
+              AND p."deleted_at" IS NULL
+            FOR NO KEY UPDATE OF p
+        `;
+        if (!product) {
+            throw new SellerProductError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.");
+        }
+        if (product.status !== "active" && product.status !== "hidden") {
+            throw new SellerProductError(409, "PRODUCT_NOT_EDITABLE", "Sản phẩm hiện không thể sửa giá, kho.");
+        }
+
+        const model = await tx.productModel.findFirst({
+            where: {
+                id: modelId,
+                productId,
+                shopId,
+            }, select: { status: true },
+        })
+
+        if (!model) {
+            throw new SellerProductError(404, "MODEL_NOT_FOUND", "Không tìm thấy biến thể.");
+        }
+
+        if (model.status !== "active") {
+            throw new SellerProductError(409, "MODEL_NOT_ACTIVE", "Biến thể đang tắt.");
+        }
+
+        //Thay đổi tồn kho hoặc giá
+        if (input.stock !== undefined) {
+            const result = await tx.inventory.updateMany({
+                where: {
+                    modelId,
+                    reservedStock: { lte: input.stock },
+                },
+                data: { stock: input.stock },
+            });
+
+            if (result.count !== 1) {
+                const inventory = await tx.inventory.findUnique({
+                    where: { modelId },
+                    select: { reservedStock: true },
+                });
+
+                if (!inventory) {
+                    throw new SellerProductError(
+                        409, "INVENTORY_NOT_FOUND", "Biến thể chưa có bản ghi tồn kho.",
+                    );
+                }
+
+                throw new SellerProductError(
+                    409,
+                    "STOCK_BELOW_RESERVED",
+                    `Tồn thực không được thấp hơn số đang giữ (${inventory.reservedStock}).`,
+                );
+            }
+        }
+
+        if (input.price !== undefined) {
+            await tx.productModel.update({
+                where: { id: modelId },
+                data: { price: input.price, originalPrice: input.price },
+            });
+
+            const { _min, _max } = await tx.productModel.aggregate({
+                where: { productId, shopId, status: "active" },
+                _min: { price: true },
+                _max: { price: true },
+            });
+
+            await tx.product.update({
+                where: { id: productId },
+                data: {
+                    minPrice: _min.price ?? 0n,
+                    maxPrice: _max.price ?? 0n,
+                },
+            });
+        }
+
+        const updated = await tx.productModel.findUniqueOrThrow({
+            where: { id: modelId },
+            select: { price: true, inventory: { select: { stock: true, reservedStock: true } } },
+        })
+        return {
+            id: modelId.toString(),
+            price: updated.price.toString(),
+            stock: updated.inventory?.stock ?? 0,
+            reservedStock: updated.inventory?.reservedStock ?? 0,
+        };
+
+
+    }, { isolationLevel: "ReadCommitted" });
+
+}

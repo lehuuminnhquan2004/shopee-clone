@@ -7,8 +7,10 @@ import {
     SellerProductError,
     setSellerProductVisibility,
     softDeleteSellerProduct,
+    updateSellerModelCommerce,
 } from "../services/seller-product.service.js";
 import { parseProductId } from "../validators/product-id.validator.js";
+import { parseSellerModelCommerce, ProductValidationError } from "../validators/seller-product.validator.js";
 
 const SELLER_PRODUCT_STATUSES = [
     "draft",
@@ -173,5 +175,36 @@ export async function deleteSellerProduct(
         res.status(204).end();
     } catch (error) {
         respondProductMutationError(res, error, "Không thể xóa sản phẩm.");
+    }
+}
+
+export async function patchSellerModelCommerce(req: Request, res: Response): Promise<void> {
+    const target = readSellerProductTarget(req, res);
+    if (!target) return;
+
+    const modelId = parseProductId(req.params.modelId);
+
+    if (modelId === null) {
+        res.status(400).json({
+            code: "INVALID_MODEL_ID",
+            message: "ID biến thể không hợp lệ.",
+        });
+        return;
+    }
+    try {
+        const input = parseSellerModelCommerce(req.body);
+        const model = await updateSellerModelCommerce(target, modelId, input);
+        res.json({ model });
+    } catch (error) {
+        if (error instanceof ProductValidationError) {
+            res.status(400).json({
+                code: "INVALID_PRODUCT_INPUT",
+                field: error.field,
+                message: error.message,
+            });
+            return;
+        }
+
+        respondProductMutationError(res, error, "Không thể cập nhật giá, kho.");
     }
 }

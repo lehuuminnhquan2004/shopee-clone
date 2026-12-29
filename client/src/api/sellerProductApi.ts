@@ -90,3 +90,15 @@ export async function updateSellerProductVisibility(
 export async function deleteSellerProduct(productId: string) {
     await api.delete(`/api/seller/products/${encodeURIComponent(productId)}`);
 }
+
+export async function updateSellerModelCommerce(
+    productId: string,
+    modelId: string,
+    payload: { price?: number; stock?: number },
+) {
+    await api.patch(
+        `/api/seller/products/${encodeURIComponent(productId)}/models/${encodeURIComponent(modelId)}/commerce`,
+        payload,
+        { timeout: 10000 },
+    );
+}

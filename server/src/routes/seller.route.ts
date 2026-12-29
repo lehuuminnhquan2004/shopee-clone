@@ -9,7 +9,7 @@ import { uploadProductImage } from "../controllers/seller-product-image.controll
 import { createSellerProductHandler, submitSellerProductForReview, updateSellerDraftHandler } from "../controllers/seller-product.controller.js";
 import { deleteSellerDraft, getSellerDraft, getSellerDrafts } from "../controllers/seller-product-draft.controller.js";
 import { validateConfirmReceivedOrderId } from "../middlewares/validateConfirmReceivedOrderId.js";
-import { deleteSellerProduct, getSellerProduct, getSellerProducts, updateSellerProductVisibility } from "../controllers/seller-product-management.controller.js";
+import { deleteSellerProduct, getSellerProduct, getSellerProducts, patchSellerModelCommerce, updateSellerProductVisibility } from "../controllers/seller-product-management.controller.js";
 
 export const sellerRouter = Router();
 
@@ -46,7 +46,11 @@ sellerRouter.get("/products/:productId", getSellerProduct);
 
 sellerRouter.patch("/products/:productId/visibility",requireActiveOwnedShop,updateSellerProductVisibility);
 sellerRouter.delete("/products/:productId",requireActiveOwnedShop,deleteSellerProduct);
-
+sellerRouter.patch(
+    "/products/:productId/models/:modelId/commerce",
+    requireActiveOwnedShop,
+    patchSellerModelCommerce,
+);
 
 
 
