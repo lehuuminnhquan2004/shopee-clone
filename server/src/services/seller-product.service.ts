@@ -416,44 +416,59 @@ export async function setSellerProductVisibility(
 ) {
     const fromStatus = action === "hide" ? "active" : "hidden";
     const toStatus = action === "hide" ? "hidden" : "active";
-    const ownedWhere = ownedProductWhere(target);
 
-    const result = await prisma.product.updateMany({
-        where: {
-            ...ownedWhere,
-            status: fromStatus,
-            shop: { ownerId: target.ownerId, status: "active" },
-            ...(action === "show"
-                ? { category: { isActive: true, isLeaf: true } }
-                : {}),
-        },
-        data: { status: toStatus },
-    });
+    return prisma.$transaction(async (tx) => {
+        const currentStatus = await lockSellerProductForModelEdit(tx, target);
 
-    if (result.count === 1) {
+        if (currentStatus !== fromStatus) {
+            throw new SellerProductError(
+                409,
+                "PRODUCT_VISIBILITY_CONFLICT",
+                "Trạng thái sản phẩm đã thay đổi. Hãy tải lại danh sách.",
+            );
+        }
+
+        if (action === "show") {
+            const activeModel = await tx.productModel.findFirst({
+                where: {
+                    productId: target.productId,
+                    shopId: target.shopId,
+                    status: "active",
+                },
+                select: { id: true },
+            });
+
+            if (!activeModel) {
+                throw new SellerProductError(
+                    409,
+                    "PRODUCT_HAS_NO_ACTIVE_MODELS",
+                    "Hãy hiện ít nhất một biến thể trước khi hiện lại sản phẩm.",
+                );
+            }
+        }
+
+        const result = await tx.product.updateMany({
+            where: {
+                ...ownedProductWhere(target),
+                status: fromStatus,
+                shop: { ownerId: target.ownerId, status: "active" },
+                ...(action === "show"
+                    ? { category: { isActive: true, isLeaf: true } }
+                    : {}),
+            },
+            data: { status: toStatus },
+        });
+
+        if (result.count !== 1) {
+            throw new SellerProductError(
+                409,
+                "PRODUCT_VISIBILITY_CONFLICT",
+                "Sản phẩm không còn đủ điều kiện để đổi trạng thái.",
+            );
+        }
+
         return { id: target.productId.toString(), status: toStatus };
-    }
-
-    const product = await prisma.product.findFirst({
-        where: ownedWhere,
-        select: { id: true },
-    });
-
-    if (!product) {
-        throw new SellerProductError(
-            404,
-            "PRODUCT_NOT_FOUND",
-            "Không tìm thấy sản phẩm.",
-        );
-    }
-
-    throw new SellerProductError(
-        409,
-        "PRODUCT_VISIBILITY_CONFLICT",
-        action === "show"
-            ? "Sản phẩm không còn đủ điều kiện để hiện lại. Hãy tải lại danh sách."
-            : "Sản phẩm không còn ở trạng thái đang bán. Hãy tải lại danh sách.",
-    );
+    }, { isolationLevel: "ReadCommitted" });
 }
 
 export async function softDeleteSellerProduct(
@@ -482,7 +497,7 @@ export async function softDeleteSellerProduct(
 async function lockSellerProductForModelEdit(
     tx: Prisma.TransactionClient,
     { productId, shopId, ownerId }: SellerProductTarget,
-): Promise<void> {
+): Promise<ProductStatus> {
     const [product] = await tx.$queryRaw<{ status: ProductStatus }[]>`
         SELECT p."status"
         FROM "products" AS p
@@ -500,25 +515,29 @@ async function lockSellerProductForModelEdit(
     if (product.status !== "active" && product.status !== "hidden") {
         throw new SellerProductError(409, "PRODUCT_NOT_EDITABLE", "Sản phẩm hiện không thể chỉnh sửa biến thể.");
     }
+    return product.status
 }
 
 async function refreshSellerProductPriceRange(
     tx: Prisma.TransactionClient,
     { productId, shopId }: SellerProductTarget,
-): Promise<void> {
+): Promise<boolean> {
     const { _min, _max } = await tx.productModel.aggregate({
         where: { productId, shopId, status: "active" },
         _min: { price: true },
         _max: { price: true },
     });
 
-    // Keep the last advertised range until a model is shown again.
-    if (_min.price === null || _max.price === null) return;
+    if (_min.price === null || _max.price === null) {
+        return false;
+    }
 
     await tx.product.update({
         where: { id: productId },
         data: { minPrice: _min.price, maxPrice: _max.price },
     });
+
+    return true;
 }
 
 export async function setSellerModelVisibility(
@@ -552,7 +571,19 @@ export async function setSellerModelVisibility(
             );
         }
 
-        await refreshSellerProductPriceRange(tx, target);
+        const hasActiveModels = await refreshSellerProductPriceRange(tx, target);
+
+        if (action === "hide" && !hasActiveModels) {
+            await tx.product.updateMany({
+                where: {
+                    id: target.productId,
+                    shopId: target.shopId,
+                    status: "active",
+                },
+                data: { status: "hidden" },
+            });
+        }
+
         return { id: modelId.toString(), status };
     }, { isolationLevel: "ReadCommitted" });
 }
