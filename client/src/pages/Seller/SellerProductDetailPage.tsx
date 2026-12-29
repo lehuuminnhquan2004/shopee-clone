@@ -4,6 +4,7 @@ import { getSellerProductDetail, updateSellerModelCommerce } from "../../api/sel
 import { getApiErrorMessage } from "../../lib/api";
 import { formatVnd } from "../../lib/format";
 import type { SellerProductDetail, SellerProductModelDetail, SellerProductStatus } from "../../types/sellerProduct";
+import type { UpdateSellerModelCommercePayload } from "../../types/sellerProduct";
 import "./SellerProductDetailPage.css";
 import type { SellerShop } from "../../types/shop";
 
@@ -43,8 +44,10 @@ type ModelEdit = {
     modelId: string;
     price: string;
     stock: string;
+    sku: string;
     initialPrice: string;
     initialStock: number;
+    initialSku: string | null;
 };
 
 function readFormInteger(raw: string, min: number, max: number): number | null {
@@ -114,8 +117,10 @@ export default function SellerProductDetailPage() {
             modelId: model.id,
             price: model.price,
             stock: String(model.stock),
+            sku: model.sku ?? "",
             initialPrice: model.price,
             initialStock: model.stock,
+            initialSku: model.sku,
         });
         setSaveError("");
         setSaveNotice("");
@@ -150,7 +155,7 @@ export default function SellerProductDetailPage() {
         setSaveError("");
         setSaveNotice("");
 
-        const payload: { price?: number; stock?: number } = {};
+        const payload: UpdateSellerModelCommercePayload = {};
 
         if (editing.price.trim() !== editing.initialPrice) {
             const price = readFormInteger(editing.price, 1_000, 100_000_000);
@@ -185,8 +190,22 @@ export default function SellerProductDetailPage() {
             }
         }
 
-        if (payload.price === undefined && payload.stock === undefined) {
-            setSaveError("Bạn chưa thay đổi giá hoặc tồn kho.");
+        if (editing.sku.trim() !== (editing.initialSku ?? "")) {
+            const sku = editing.sku.trim().normalize("NFC").toUpperCase();
+
+            if (sku.length > 100) {
+                setSaveError("SKU sau khi chuẩn hóa không được quá 100 ký tự.");
+                return;
+            }
+
+            const nextSku = sku || null;
+            if (nextSku !== editing.initialSku) {
+                payload.sku = nextSku;
+            }
+        }
+
+        if (payload.price === undefined && payload.stock === undefined && payload.sku === undefined) {
+            setSaveError("Bạn chưa thay đổi giá, tồn kho hoặc SKU.");
             return;
         }
 
@@ -197,10 +216,10 @@ export default function SellerProductDetailPage() {
             await updateSellerModelCommerce(product.id, model.id, payload);
 
             setEditing(null);
-            setSaveNotice("Đã lưu giá và tồn kho.");
+            setSaveNotice("Đã lưu thay đổi biến thể.");
             setAttempt((value) => value + 1);
         } catch (error) {
-            setSaveError(getApiErrorMessage(error, "Không thể lưu giá và tồn kho."));
+            setSaveError(getApiErrorMessage(error, "Không thể lưu thay đổi biến thể."));
         } finally {
             savingRef.current = false;
             setSaving(false);
@@ -345,7 +364,8 @@ export default function SellerProductDetailPage() {
 
                                             const hasChanges = rowEdit !== null && (
                                                 rowEdit.price.trim() !== rowEdit.initialPrice ||
-                                                rowEdit.stock.trim() !== String(rowEdit.initialStock)
+                                                rowEdit.stock.trim() !== String(rowEdit.initialStock) ||
+                                                rowEdit.sku.trim() !== (rowEdit.initialSku ?? "")
                                             );
 
                                             return (
@@ -369,7 +389,7 @@ export default function SellerProductDetailPage() {
                                                                     disabled={saving || hasOpenEdit}
                                                                     onClick={() => startEditing(product.id, model)}
                                                                 >
-                                                                    Sửa giá / kho
+                                                                    Sửa giá, kho và SKU
                                                                 </button>
                                                             )}
                                                         </td>
@@ -416,6 +436,24 @@ export default function SellerProductDetailPage() {
                                                                             }}
                                                                         />
                                                                         <small>Đang giữ: {model.reservedStock}</small>
+                                                                    </label>
+
+                                                                    <label>
+                                                                        SKU
+                                                                        <input
+                                                                            type="text"
+                                                                            maxLength={100}
+                                                                            value={rowEdit.sku}
+                                                                            disabled={saving}
+                                                                            onChange={(event) => {
+                                                                                const sku = event.target.value;
+                                                                                setEditing((current) =>
+                                                                                    current ? { ...current, sku } : null,
+                                                                                );
+                                                                                setSaveError("");
+                                                                            }}
+                                                                        />
+                                                                        <small>Để trống nếu biến thể không cần SKU.</small>
                                                                     </label>
 
                                                                     {saveError && (

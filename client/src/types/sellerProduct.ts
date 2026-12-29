@@ -101,6 +101,12 @@ export type SellerProductModelDetail = {
     gtin: string | null;
 };
 
+export type UpdateSellerModelCommercePayload = {
+    price?: number;
+    stock?: number;
+    sku?: string | null;
+};
+
 export type SellerProductDetail = {
     id: string;
     name: string;

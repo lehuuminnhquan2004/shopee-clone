@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import type { CreatedSellerProduct, CreateSellerProductPayload, SellerDraft, SellerDraftSummary, SellerProductDetail, SellerProductsPageData, SellerProductStatus, UploadedProductImage } from "../types/sellerProduct";
+import type { UpdateSellerModelCommercePayload } from "../types/sellerProduct";
 
 
 
@@ -94,7 +95,7 @@ export async function deleteSellerProduct(productId: string) {
 export async function updateSellerModelCommerce(
     productId: string,
     modelId: string,
-    payload: { price?: number; stock?: number },
+    payload: UpdateSellerModelCommercePayload,
 ) {
     await api.patch(
         `/api/seller/products/${encodeURIComponent(productId)}/models/${encodeURIComponent(modelId)}/commerce`,

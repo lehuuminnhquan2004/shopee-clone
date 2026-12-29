@@ -134,6 +134,20 @@ function readGtin(value: unknown, field: string): string | null {
 
     return gtin;
 }
+function readSku(
+    value: unknown,
+    field: string,
+): string | null | undefined {
+    if (value === undefined || value === null) return value;
+
+    const sku = readText(value, field, 1, 100).toUpperCase();
+
+    if (sku.length > 100) {
+        invalid(field, "SKU sau khi chuẩn hóa không được quá 100 ký tự.");
+    }
+
+    return sku;
+}
 
 const MAX_BIGINT = 9_223_372_036_854_775_807n;
 const IMAGE_KEY_PATTERN =
@@ -252,18 +266,10 @@ export function parseCreateSellerProduct(body: unknown): CreateSellerProductInpu
 
         addUnique(combinationSet, optionIndexes.join(":"), `${field}.optionIndexes`);
 
-        const rawSku = model.sku;
-        let sku: string | null = null;
+        const sku = readSku(model.sku, `${field}.sku`) ?? null;
 
-        if (rawSku !== undefined && rawSku !== null) {
-            const normalizedSku = readText(rawSku, `${field}.sku`, 1, 100).toUpperCase();
-
-            if (normalizedSku.length > 100) {
-                invalid(`${field}.sku`, "SKU sau khi chuẩn hóa không được quá 100 ký tự.");
-            }
-
-            addUnique(skuSet, normalizedSku, `${field}.sku`);
-            sku = normalizedSku;
+        if (sku !== null) {
+            addUnique(skuSet, sku, `${field}.sku`);
         }
 
         return {
@@ -293,19 +299,28 @@ export function parseCreateSellerProduct(body: unknown): CreateSellerProductInpu
 export type UpdateSellerModelCommerceInput = {
     price?: bigint;
     stock?: number;
+    sku?: string | null;
 };
+
 export function parseSellerModelCommerce(
     body: unknown,
 ): UpdateSellerModelCommerceInput {
-    const input = readObject(body, "body")
+    const input = readObject(body, "body");
 
-    if (Object.keys(input).some((key) => key !== "price" && key !== "stock")) {
-        invalid("body", "Chỉ được cập nhập giá và tồn kho")
+    if (Object.keys(input).some(
+        (key) => key !== "price" && key !== "stock" && key !== "sku",
+    )) {
+        invalid("body", "Chỉ được cập nhật giá, tồn kho và SKU.");
     }
 
-    if (input.price === undefined && input.stock === undefined) {
-        invalid("body", "Cần gửi giá hoặc tồn kho.");
+    if (
+        input.price === undefined &&
+        input.stock === undefined &&
+        input.sku === undefined
+    ) {
+        invalid("body", "Cần gửi giá, tồn kho hoặc SKU.");
     }
+
     return {
         price: input.price === undefined
             ? undefined
@@ -313,5 +328,6 @@ export function parseSellerModelCommerce(
         stock: input.stock === undefined
             ? undefined
             : readInteger(input.stock, "stock", 0, 100_000),
+        sku: readSku(input.sku, "sku"),
     };
 }

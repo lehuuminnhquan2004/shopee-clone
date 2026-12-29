@@ -4,6 +4,7 @@ import { toPublicUrl } from "../lib/uploadUrl.js";
 import type { Prisma, ProductStatus } from "../generated/prisma/client.js";
 import type {
     CreateSellerProductInput,
+    UpdateSellerModelCommerceInput,
 } from "../validators/seller-product.validator.js";
 import { normalizeSearchText } from "../lib/searchText.js";
 
@@ -481,7 +482,7 @@ export async function softDeleteSellerProduct(
 export async function updateSellerModelCommerce(
     target: SellerProductTarget,
     modelId: bigint,
-    input: { price?: bigint; stock?: number },
+    input: UpdateSellerModelCommerceInput,
 ) {
     const { productId, shopId, ownerId } = target
 
@@ -551,12 +552,19 @@ export async function updateSellerModelCommerce(
             }
         }
 
-        if (input.price !== undefined) {
+        if (input.price !== undefined || input.sku !== undefined) {
             await tx.productModel.update({
                 where: { id: modelId },
-                data: { price: input.price, originalPrice: input.price },
+                data: {
+                    ...(input.price !== undefined
+                        ? { price: input.price, originalPrice: input.price }
+                        : {}),
+                    ...(input.sku !== undefined ? { sku: input.sku } : {}),
+                },
             });
+        }
 
+        if (input.price !== undefined) {
             const { _min, _max } = await tx.productModel.aggregate({
                 where: { productId, shopId, status: "active" },
                 _min: { price: true },
@@ -574,10 +582,15 @@ export async function updateSellerModelCommerce(
 
         const updated = await tx.productModel.findUniqueOrThrow({
             where: { id: modelId },
-            select: { price: true, inventory: { select: { stock: true, reservedStock: true } } },
-        })
+            select: {
+                sku: true,
+                price: true,
+                inventory: { select: { stock: true, reservedStock: true } },
+            },
+        });
         return {
             id: modelId.toString(),
+            sku: updated.sku,
             price: updated.price.toString(),
             stock: updated.inventory?.stock ?? 0,
             reservedStock: updated.inventory?.reservedStock ?? 0,

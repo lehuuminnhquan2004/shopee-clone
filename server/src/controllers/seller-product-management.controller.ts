@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { parsePositiveInteger } from "../validators/seller-order.validator.js";
 import {
@@ -205,6 +206,18 @@ export async function patchSellerModelCommerce(req: Request, res: Response): Pro
             return;
         }
 
-        respondProductMutationError(res, error, "Không thể cập nhật giá, kho.");
+        if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2002"
+        ) {
+            res.status(409).json({
+                code: "SKU_ALREADY_EXISTS",
+                field: "sku",
+                message: "SKU này đã được sử dụng bởi một biến thể trong shop.",
+            });
+            return;
+        }
+
+        respondProductMutationError(res, error, "Không thể cập nhật giá, tồn kho và SKU.");
     }
 }
