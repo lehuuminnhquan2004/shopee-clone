@@ -103,3 +103,15 @@ export async function updateSellerModelCommerce(
         { timeout: 10000 },
     );
 }
+
+export async function updateSellerModelVisibility(
+    productId: string,
+    modelId: string,
+    action: "hide" | "show",
+) {
+    await api.patch(
+        `/api/seller/products/${encodeURIComponent(productId)}/models/${encodeURIComponent(modelId)}/visibility`,
+        { action },
+        { timeout: 10000 },
+    );
+}

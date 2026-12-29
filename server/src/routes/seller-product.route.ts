@@ -10,6 +10,7 @@ import {
     getSellerProduct,
     getSellerProducts,
     patchSellerModelCommerce,
+    updateSellerModelVisibility,
     updateSellerProductVisibility,
 } from "../controllers/seller-product-management.controller.js";
 import {
@@ -45,3 +46,8 @@ sellerProductRouter.patch("/:productId/submit-review",requireActiveOwnedShop,sub
 sellerProductRouter.patch("/:productId/visibility",requireActiveOwnedShop,updateSellerProductVisibility);
 sellerProductRouter.delete("/:productId", requireActiveOwnedShop, deleteSellerProduct);
 sellerProductRouter.patch("/:productId/models/:modelId/commerce",requireActiveOwnedShop,patchSellerModelCommerce);
+sellerProductRouter.patch(
+    "/:productId/models/:modelId/visibility",
+    requireActiveOwnedShop,
+    updateSellerModelVisibility,
+);

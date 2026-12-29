@@ -1,6 +1,10 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useOutletContext, useParams } from "react-router";
-import { getSellerProductDetail, updateSellerModelCommerce } from "../../api/sellerProductApi";
+import {
+    getSellerProductDetail,
+    updateSellerModelCommerce,
+    updateSellerModelVisibility,
+} from "../../api/sellerProductApi";
 import { getApiErrorMessage } from "../../lib/api";
 import { formatVnd } from "../../lib/format";
 import type { SellerProductDetail, SellerProductModelDetail, SellerProductStatus } from "../../types/sellerProduct";
@@ -73,6 +77,7 @@ export default function SellerProductDetailPage() {
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
     const [saveNotice, setSaveNotice] = useState("");
+    const [visibilityError, setVisibilityError] = useState("");
     const savingRef = useRef(false);
 
     useEffect(() => {
@@ -135,6 +140,31 @@ export default function SellerProductDetailPage() {
 
         setSaveError("");
         setAttempt((value) => value + 1);
+    }
+
+    async function handleVisibility(model: SellerProductModelDetail) {
+        if (
+            savingRef.current || hasOpenEdit || !product || shop.status !== "active" ||
+            (product.status !== "active" && product.status !== "hidden") ||
+            model.status === "deleted"
+        ) return;
+
+        const action = model.status === "active" ? "hide" : "show";
+        savingRef.current = true;
+        setSaving(true);
+        setSaveNotice("");
+        setVisibilityError("");
+
+        try {
+            await updateSellerModelVisibility(product.id, model.id, action);
+            setSaveNotice(action === "hide" ? "Đã ẩn biến thể." : "Đã hiện lại biến thể.");
+        } catch (error) {
+            setVisibilityError(getApiErrorMessage(error, "Không thể đổi trạng thái biến thể."));
+        } finally {
+            setAttempt((value) => value + 1);
+            savingRef.current = false;
+            setSaving(false);
+        }
     }
 
     async function handleSave(
@@ -279,6 +309,7 @@ export default function SellerProductDetailPage() {
                 </div>
             )}
             {saveNotice && <p role="status">{saveNotice}</p>}
+            {visibilityError && <p role="alert">{visibilityError}</p>}
 
             {product && (
                 <>
@@ -389,10 +420,10 @@ export default function SellerProductDetailPage() {
                                                     ? editing
                                                     : null;
 
-                                            const canEdit =
+                                            const canManage =
                                                 shop.status === "active" &&
-                                                (product.status === "active" || product.status === "hidden") &&
-                                                model.status === "active";
+                                                (product.status === "active" || product.status === "hidden");
+                                            const canEdit = canManage && model.status === "active";
 
                                             const hasChanges = rowEdit !== null && (
                                                 rowEdit.price.trim() !== rowEdit.initialPrice ||
@@ -414,7 +445,7 @@ export default function SellerProductDetailPage() {
                                                         <td>{model.reservedStock}</td>
                                                         <td>{Math.max(0, model.stock - model.reservedStock)}</td>
 
-                                                        <td>
+                                                        <td className="seller-product-detail__model-actions">
                                                             {canEdit && (
                                                                 <button
                                                                     type="button"
@@ -422,7 +453,18 @@ export default function SellerProductDetailPage() {
                                                                     disabled={saving || hasOpenEdit}
                                                                     onClick={() => startEditing(product.id, model)}
                                                                 >
-                                                                    Sửa giá, kho và SKU
+                                                                    Tùy chỉnh
+                                                                </button>
+                                                            )}
+                                                            {canManage && model.status !== "deleted" && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="seller-product-detail__visibility"
+                                                                    disabled={saving || hasOpenEdit}
+                                                                    aria-label={`${model.status === "active" ? "Ẩn" : "Hiện lại"} biến thể ${model.name || model.sku || "mặc định"}`}
+                                                                    onClick={() => void handleVisibility(model)}
+                                                                >
+                                                                    {model.status === "active" ? "Ẩn biến thể" : "Hiện lại"}
                                                                 </button>
                                                             )}
                                                         </td>

@@ -59,10 +59,14 @@ export default function ProductDetailPage() {
     }, [productId])
 
     const selectedOptionsId = product?.tiers.map((tier) => selectedOptions[tier.id]) ?? [];
+    const hasSelectedAllOptions = selectedOptionsId.every((id) => id !== undefined);
     const selectedModel =
-        product && selectedOptionsId.every((id) => id !== undefined)
+        product && hasSelectedAllOptions
             ? (product.models.find((item) => item.optionKey === selectedOptionsId.join('-')))
             : undefined
+    const hasActiveModels = (product?.models.length ?? 0) > 0;
+    const canShowPurchaseActions = hasActiveModels && (!hasSelectedAllOptions || Boolean(selectedModel));
+    const visibleOptionIds = new Set(product?.models.flatMap((model) => model.optionKey.split('-')));
 
     const selectedGalleryImage = product?.images.find((image) => image.id === selectedImageId) ?? null
     const firstTier = product?.tiers[0];
@@ -185,17 +189,19 @@ export default function ProductDetailPage() {
                                     ? String(product.soldCount)
                                     : `${Math.floor(product.soldCount / 1000)}k+`}
                             </p>
-                            <p className="product-detail-price">
-                                {BigInt(selectedModel ? selectedModel.price : product.minPrice).toLocaleString('vi-VN')}₫
-                            </p>
+                            {hasActiveModels && (
+                                <p className="product-detail-price">
+                                    {BigInt(selectedModel ? selectedModel.price : product.minPrice).toLocaleString('vi-VN')}₫
+                                </p>
+                            )}
 
-                            {product.tiers.length > 0 && (
+                            {hasActiveModels && product.tiers.length > 0 && (
                                 <div className='product-detail-variants'>
                                     {product.tiers.map((tier) => (
                                         <div key={tier.id} className='product-detail-variant-row'>
                                             <span className='product-detail-variant-label'>{tier.name}</span>
                                             <div className='product-detail-variant-options'>
-                                                {tier.options.map((option) => {
+                                                {tier.options.filter((option) => visibleOptionIds.has(option.id)).map((option) => {
                                                     const isSelected = option.id === selectedOptions[tier.id];
                                                     return (
                                                         <button
@@ -224,27 +230,33 @@ export default function ProductDetailPage() {
                                     ))}
                                 </div>
                             )}
-                            <span className='product-detail-variant-label'>{selectedModel ? `Số lượng trong kho: ${availableStock}` : "Số lượng"}</span>
-                            <QuantityInput
-                                value={quantity}
-                                onChange={setQuantity}
-                                max={availableStock}
-                                disabled={!selectedModel || availableStock <= 0}
-                            />
-                            <div className='product-detail-actions'>
-                                <AddToCartButton
-                                    key={product.id}
-                                    selectedModel={selectedModel}
-                                    quantity={quantity}
-                                    onResetQuantity={setQuantity}
-                                    hasVariants={product.tiers.length > 0}
-                                />
-                                <button
-                                    type="button"
-                                    className="product-detail-actions-buy-now"
-                                    onClick={handleBuyNow}
-                                >Mua ngay {BigInt(selectedModel ? selectedModel.price : product.minPrice).toLocaleString('vi-VN')}₫</button>
-                            </div>
+                            {canShowPurchaseActions ? (
+                                <>
+                                    <span className='product-detail-variant-label'>{selectedModel ? `Số lượng trong kho: ${availableStock}` : "Số lượng"}</span>
+                                    <QuantityInput
+                                        value={quantity}
+                                        onChange={setQuantity}
+                                        max={availableStock}
+                                        disabled={!selectedModel || availableStock <= 0}
+                                    />
+                                    <div className='product-detail-actions'>
+                                        <AddToCartButton
+                                            key={product.id}
+                                            selectedModel={selectedModel}
+                                            quantity={quantity}
+                                            onResetQuantity={setQuantity}
+                                            hasVariants={product.tiers.length > 0}
+                                        />
+                                        <button
+                                            type="button"
+                                            className="product-detail-actions-buy-now"
+                                            onClick={handleBuyNow}
+                                        >Mua ngay {BigInt(selectedModel ? selectedModel.price : product.minPrice).toLocaleString('vi-VN')}₫</button>
+                                    </div>
+                                </>
+                            ) : (
+                                <p role="status">{hasActiveModels ? "Phân loại này hiện không bán." : "Tạm ngừng bán"}</p>
+                            )}
                             {visibleBuyNowError && (
                                 <p role="alert">{visibleBuyNowError}</p>
                             )}

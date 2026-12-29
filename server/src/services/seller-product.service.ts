@@ -479,32 +479,93 @@ export async function softDeleteSellerProduct(
     }
 }
 
+async function lockSellerProductForModelEdit(
+    tx: Prisma.TransactionClient,
+    { productId, shopId, ownerId }: SellerProductTarget,
+): Promise<void> {
+    const [product] = await tx.$queryRaw<{ status: ProductStatus }[]>`
+        SELECT p."status"
+        FROM "products" AS p
+        INNER JOIN "shops" AS s ON s."id" = p."shop_id"
+        WHERE p."id" = ${productId}
+          AND p."shop_id" = ${shopId}
+          AND s."owner_id" = ${ownerId}
+          AND s."status" = 'active'
+          AND p."deleted_at" IS NULL
+        FOR NO KEY UPDATE OF p
+    `;
+    if (!product) {
+        throw new SellerProductError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.");
+    }
+    if (product.status !== "active" && product.status !== "hidden") {
+        throw new SellerProductError(409, "PRODUCT_NOT_EDITABLE", "Sản phẩm hiện không thể chỉnh sửa biến thể.");
+    }
+}
+
+async function refreshSellerProductPriceRange(
+    tx: Prisma.TransactionClient,
+    { productId, shopId }: SellerProductTarget,
+): Promise<void> {
+    const { _min, _max } = await tx.productModel.aggregate({
+        where: { productId, shopId, status: "active" },
+        _min: { price: true },
+        _max: { price: true },
+    });
+
+    // Keep the last advertised range until a model is shown again.
+    if (_min.price === null || _max.price === null) return;
+
+    await tx.product.update({
+        where: { id: productId },
+        data: { minPrice: _min.price, maxPrice: _max.price },
+    });
+}
+
+export async function setSellerModelVisibility(
+    target: SellerProductTarget,
+    modelId: bigint,
+    action: SellerProductVisibilityAction,
+) {
+    const status = action === "hide" ? "hidden" : "active";
+    const previousStatus = action === "hide" ? "active" : "hidden";
+    const scope = { id: modelId, productId: target.productId, shopId: target.shopId };
+
+    return prisma.$transaction(async (tx) => {
+        await lockSellerProductForModelEdit(tx, target);
+
+        const updated = await tx.productModel.updateMany({
+            where: { ...scope, status: previousStatus },
+            data: { status },
+        });
+
+        if (updated.count !== 1) {
+            const model = await tx.productModel.findFirst({
+                where: { ...scope, status: { not: "deleted" } },
+                select: { id: true },
+            });
+            if (!model) {
+                throw new SellerProductError(404, "MODEL_NOT_FOUND", "Không tìm thấy biến thể.");
+            }
+
+            throw new SellerProductError(
+                409, "MODEL_VISIBILITY_CONFLICT", "Trạng thái biến thể đã thay đổi. Hãy tải lại trang.",
+            );
+        }
+
+        await refreshSellerProductPriceRange(tx, target);
+        return { id: modelId.toString(), status };
+    }, { isolationLevel: "ReadCommitted" });
+}
+
 export async function updateSellerModelCommerce(
     target: SellerProductTarget,
     modelId: bigint,
     input: UpdateSellerModelCommerceInput,
 ) {
-    const { productId, shopId, ownerId } = target
+    const { productId, shopId } = target;
 
     return prisma.$transaction(async (tx) => {
-        //Khoa product
-        const [product] = await tx.$queryRaw<{ status: string }[]>`
-            SELECT p."status"
-            FROM "products" AS p
-            INNER JOIN "shops" AS s ON s."id" = p."shop_id"
-            WHERE p."id" = ${productId}
-              AND p."shop_id" = ${shopId}
-              AND s."owner_id" = ${ownerId}
-              AND s."status" = 'active'
-              AND p."deleted_at" IS NULL
-            FOR NO KEY UPDATE OF p
-        `;
-        if (!product) {
-            throw new SellerProductError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.");
-        }
-        if (product.status !== "active" && product.status !== "hidden") {
-            throw new SellerProductError(409, "PRODUCT_NOT_EDITABLE", "Sản phẩm hiện không thể sửa giá, kho.");
-        }
+        await lockSellerProductForModelEdit(tx, target);
 
         const model = await tx.productModel.findFirst({
             where: {
@@ -585,19 +646,7 @@ export async function updateSellerModelCommerce(
         }
 
         if (input.price !== undefined) {
-            const { _min, _max } = await tx.productModel.aggregate({
-                where: { productId, shopId, status: "active" },
-                _min: { price: true },
-                _max: { price: true },
-            });
-
-            await tx.product.update({
-                where: { id: productId },
-                data: {
-                    minPrice: _min.price ?? 0n,
-                    maxPrice: _max.price ?? 0n,
-                },
-            });
+            await refreshSellerProductPriceRange(tx, target);
         }
 
         const updated = await tx.productModel.findUniqueOrThrow({

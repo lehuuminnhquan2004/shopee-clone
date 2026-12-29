@@ -6,6 +6,7 @@ import {
     getSellerProductDetail,
     listSellerProducts,
     SellerProductError,
+    setSellerModelVisibility,
     setSellerProductVisibility,
     softDeleteSellerProduct,
     updateSellerModelCommerce,
@@ -176,6 +177,32 @@ export async function deleteSellerProduct(
         res.status(204).end();
     } catch (error) {
         respondProductMutationError(res, error, "Không thể xóa sản phẩm.");
+    }
+}
+
+export async function updateSellerModelVisibility(req: Request, res: Response): Promise<void> {
+    const target = readSellerProductTarget(req, res);
+    if (!target) return;
+
+    const modelId = parseProductId(req.params.modelId);
+    if (modelId === null) {
+        res.status(400).json({
+            code: "INVALID_MODEL_ID",
+            message: "ID biến thể không hợp lệ.",
+        });
+        return;
+    }
+
+    const action: unknown = req.body?.action;
+    if (action !== "hide" && action !== "show") {
+        res.status(400).json({ message: "Thao tác phải là hide hoặc show." });
+        return;
+    }
+
+    try {
+        res.json(await setSellerModelVisibility(target, modelId, action));
+    } catch (error) {
+        respondProductMutationError(res, error, "Không thể đổi trạng thái biến thể.");
     }
 }
 
