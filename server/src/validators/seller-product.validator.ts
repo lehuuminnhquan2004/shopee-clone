@@ -289,3 +289,29 @@ export function parseCreateSellerProduct(body: unknown): CreateSellerProductInpu
         models,
     };
 }
+
+export type UpdateSellerModelCommerceInput = {
+    price?: bigint;
+    stock?: number;
+};
+export function parseSellerModelCommerce(
+    body: unknown,
+): UpdateSellerModelCommerceInput {
+    const input = readObject(body, "body")
+
+    if (Object.keys(input).some((key) => key !== "price" && key !== "stock")) {
+        invalid("body", "Chỉ được cập nhập giá và tồn kho")
+    }
+
+    if (input.price === undefined && input.stock === undefined) {
+        invalid("body", "Cần gửi giá hoặc tồn kho.");
+    }
+    return {
+        price: input.price === undefined
+            ? undefined
+            : BigInt(readInteger(input.price, "price", 1_000, 100_000_000)),
+        stock: input.stock === undefined
+            ? undefined
+            : readInteger(input.stock, "stock", 0, 100_000),
+    };
+}
