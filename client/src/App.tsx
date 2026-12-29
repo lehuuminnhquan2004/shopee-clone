@@ -32,6 +32,7 @@ import SearchResultsPage from './pages/SearchResultsPage'
 import AdminOrderReturnsPage from './pages/Admin/AdminOrderReturnsPage'
 import AdminPlatformWalletPage from './pages/Admin/AdminPlatformWalletPage'
 import { SellerProductsPage } from './pages/Seller/SellerProductsPage'
+import SellerProductDetailPage from './pages/Seller/SellerProductDetailPage'
 
 function App() {
 
@@ -81,6 +82,7 @@ function App() {
               <Route path="products/drafts" element={<SellerDraftsPage />} />
               <Route path="products/drafts/:productId/edit" element={<SellerEditDraftPage />} />
               <Route path="products" element={<SellerProductsPage />} />
+              <Route path="products/:productId" element={<SellerProductDetailPage />} />
             </Route>
 
           </Route>

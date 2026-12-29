@@ -338,8 +338,16 @@ export async function getSellerProductDetail(shopId: bigint, productId: bigint) 
                     price: true,
                     status: true,
                     inventory: { select: { stock: true, reservedStock: true } },
+                    originalPrice: true,
+                    gtin: true,
                 },
             },
+            conditionType: true,
+            weightGram: true,
+            lengthCm: true,
+            widthCm: true,
+            heightCm: true,
+            createdAt: true,
         },
     });
 
@@ -357,6 +365,10 @@ export async function getSellerProductDetail(shopId: bigint, productId: bigint) 
 
     return {
         ...product,
+        lengthCm: product.lengthCm?.toString() ?? null,
+        widthCm: product.widthCm?.toString() ?? null,
+        heightCm: product.heightCm?.toString() ?? null,
+        createdAt: product.createdAt.toISOString(),
         id: product.id.toString(),
         category: product.category && {
             ...product.category,
@@ -366,6 +378,7 @@ export async function getSellerProductDetail(shopId: bigint, productId: bigint) 
         imageKeys,
         models: product.models.map(({ inventory, ...model }) => ({
             ...model,
+            originalPrice: model.originalPrice.toString(),
             id: model.id.toString(),
             price: model.price.toString(),
             stock: inventory?.stock ?? 0,

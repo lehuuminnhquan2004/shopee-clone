@@ -1,5 +1,5 @@
 import { api } from "../lib/api";
-import type { CreatedSellerProduct, CreateSellerProductPayload, SellerDraft, SellerDraftSummary, SellerProductsPageData, SellerProductStatus, UploadedProductImage } from "../types/sellerProduct";
+import type { CreatedSellerProduct, CreateSellerProductPayload, SellerDraft, SellerDraftSummary, SellerProductDetail, SellerProductsPageData, SellerProductStatus, UploadedProductImage } from "../types/sellerProduct";
 
 
 
@@ -62,6 +62,15 @@ export async function getSellerProducts(
         signal,
         timeout: 10000,
     });
+
+    return data;
+}
+
+export async function getSellerProductDetail(productId: string, signal?: AbortSignal) {
+    const { data } = await api.get<SellerProductDetail>(
+        `/api/seller/products/${encodeURIComponent(productId)}`,
+        { signal, timeout: 10000 },
+    );
 
     return data;
 }

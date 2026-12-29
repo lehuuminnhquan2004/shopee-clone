@@ -88,3 +88,33 @@ export type SellerProductsPageData = {
         hasNextPage: boolean;
     };
 };
+
+export type SellerProductModelDetail = {
+    id: string;
+    sku: string | null;
+    name: string | null;
+    status: "active" | "hidden" | "deleted";
+    price: string;
+    stock: number;
+    reservedStock: number;
+    originalPrice: string;
+    gtin: string | null;
+};
+
+export type SellerProductDetail = {
+    id: string;
+    name: string;
+    description: string | null;
+    status: SellerProductStatus;
+    updatedAt: string;
+    category: { id: string; name: string };
+    images: { id: string; url: string; position: number; key: string | null }[];
+    imageKeys: string[];
+    models: SellerProductModelDetail[];
+    conditionType: "new" | "used";
+    weightGram: number;
+    lengthCm: string | null;
+    widthCm: string | null;
+    heightCm: string | null;
+    createdAt: string;
+};

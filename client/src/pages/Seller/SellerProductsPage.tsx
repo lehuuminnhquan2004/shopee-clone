@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SellerProductsPageData, SellerProductStatus, SellerProductSummary } from "../../types/sellerProduct";
 import { deleteSellerProduct, getSellerProducts, updateSellerProductVisibility } from "../../api/sellerProductApi";
-import { Link, useOutletContext } from "react-router";
+import { Link, useOutletContext, useSearchParams } from "react-router";
 import type { SellerShop } from "../../types/shop";
 import { getApiErrorMessage } from "../../lib/api";
 import { formatVnd } from "../../lib/format";
@@ -33,8 +33,11 @@ type ListResult = {
 
 export function SellerProductsPage() {
     const { shop } = useOutletContext<{ shop: SellerShop }>();
-    const [filter, setFilter] = useState<ProductFilter>("all");
-    const [page, setPage] = useState(1);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const listSearch = searchParams.toString();
+    const filter = FILTERS.find((value) => value === searchParams.get("status")) ?? "all";
+    const rawPage = Number(searchParams.get("page") ?? 1);
+    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
     const [reload, setReload] = useState(0);
     const [result, setResult] = useState<ListResult | null>(null);
 
@@ -43,10 +46,24 @@ export function SellerProductsPage() {
     const [actionError, setActionError] = useState("");
     const busyRef = useRef(false);
 
+
     const current =
         result?.filter === filter && result.page === page && result.reload === reload
             ? result
             : null;
+
+    function setPage(value: number) {
+        setSearchParams((params) => {
+            params.set("page", String(value));
+            return params;
+        });
+    }
+
+    function changeFilter(value: ProductFilter) {
+        setSearchParams({ status: value, page: "1" });
+        setNotice("");
+        setActionError("");
+    }
 
     useEffect(() => {
         const controller = new AbortController();
@@ -61,8 +78,14 @@ export function SellerProductsPage() {
 
                 if (controller.signal.aborted) return;
 
+                //lùi về trang 1 nếu đường dẫn chứa 1 page không tồn tại
                 if (page > 1 && data.products.length === 0) {
-                    setPage(page - 1);
+                    setSearchParams((currentParams) => {
+                        const nextParams = new URLSearchParams(currentParams);
+                        nextParams.set("page", "1");
+                        return nextParams;
+                    }, { replace: true });
+
                     return;
                 }
 
@@ -80,7 +103,7 @@ export function SellerProductsPage() {
         void load();
 
         return () => controller.abort();
-    }, [filter, page, reload]);
+    }, [filter, page, reload,setSearchParams]);
 
 
     //Xu ly hide show delete
@@ -137,11 +160,7 @@ export function SellerProductsPage() {
                         type="button"
                         aria-pressed={filter === value}
                         onClick={() => {
-                            if (filter === value) return;
-                            setFilter(value);
-                            setPage(1);
-                            setNotice("");
-                            setActionError("");
+                            if (filter !== value) changeFilter(value);
                         }}
                     >
                         {value === "all" ? "Tất cả" : STATUS_LABELS[value]}
@@ -222,6 +241,14 @@ export function SellerProductsPage() {
                                 >
                                     {busyProductId === product.id ? "Đang xử lý…" : "Xóa"}
                                 </button>
+                                <Link
+                                    to={{
+                                        pathname: `/seller/products/${encodeURIComponent(product.id)}`,
+                                        search: listSearch ? `?${listSearch}` : "",
+                                    }}
+                                >
+                                    Xem chi tiết
+                                </Link>
                             </div>
                         </li>
                     ))}
