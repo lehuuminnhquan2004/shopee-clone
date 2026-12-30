@@ -388,7 +388,7 @@ export async function getSellerProductDetail(shopId: bigint, productId: bigint) 
     };
 }
 
-type SellerProductTarget = {
+export type SellerProductTarget = {
     productId: bigint;
     shopId: bigint;
     ownerId: bigint;
@@ -396,7 +396,7 @@ type SellerProductTarget = {
 
 export type SellerProductVisibilityAction = "hide" | "show";
 
-function ownedProductWhere({
+export function ownedProductWhere({
     productId,
     shopId,
     ownerId,

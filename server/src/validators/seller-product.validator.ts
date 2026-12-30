@@ -33,11 +33,11 @@ export class ProductValidationError extends Error {
     }
 }
 
-function invalid(field: string, message: string): never {
+export function invalid(field: string, message: string): never {
     throw new ProductValidationError(field, message);
 }
 
-function readObject(value: unknown, field: string): Record<string, unknown> {
+export function readObject(value: unknown, field: string): Record<string, unknown> {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
         invalid(field, "Phải là một object.");
     }
@@ -45,7 +45,7 @@ function readObject(value: unknown, field: string): Record<string, unknown> {
     return value as Record<string, unknown>;
 }
 
-function readArray(
+export function readArray(
     value: unknown,
     field: string,
     min: number,
@@ -58,7 +58,7 @@ function readArray(
     return value;
 }
 
-function readText(value: unknown, field: string, min: number, max: number): string {
+export function readText(value: unknown, field: string, min: number, max: number): string {
     if (typeof value !== "string") {
         invalid(field, "Phải là chuỗi.");
     }
@@ -74,7 +74,7 @@ function readText(value: unknown, field: string, min: number, max: number): stri
     return text;
 }
 
-function readInteger(value: unknown, field: string, min: number, max: number): number {
+export function readInteger(value: unknown, field: string, min: number, max: number): number {
     if (
         typeof value !== "number" ||
         !Number.isSafeInteger(value) ||
@@ -87,7 +87,7 @@ function readInteger(value: unknown, field: string, min: number, max: number): n
     return value;
 }
 
-function readDimension(value: unknown, field: string): number {
+export function readDimension(value: unknown, field: string): number {
     if (
         typeof value !== "number" ||
         !Number.isFinite(value) ||
@@ -101,7 +101,7 @@ function readDimension(value: unknown, field: string): number {
     return value;
 }
 
-function addUnique(seen: Set<string>, value: string, field: string): void {
+export function addUnique(seen: Set<string>, value: string, field: string): void {
     if (seen.has(value)) {
         invalid(field, "Giá trị bị trùng.");
     }
@@ -109,7 +109,7 @@ function addUnique(seen: Set<string>, value: string, field: string): void {
     seen.add(value);
 }
 
-function readGtin(value: unknown, field: string): string | null {
+export function readGtin(value: unknown, field: string): string | null {
     if (value === undefined || value === null) return null;
 
     const gtin = readText(value, field, 8, 14);
@@ -134,7 +134,7 @@ function readGtin(value: unknown, field: string): string | null {
 
     return gtin;
 }
-function readSku(
+export function readSku(
     value: unknown,
     field: string,
 ): string | null | undefined {
@@ -336,3 +336,5 @@ export function parseSellerModelCommerce(
         sku: readSku(input.sku, "sku"),
     };
 }
+
+
