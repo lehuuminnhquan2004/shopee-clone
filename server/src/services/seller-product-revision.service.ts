@@ -115,3 +115,31 @@ export async function saveSellerProductRevision(
         };
     }, { isolationLevel: "ReadCommitted" });
 }
+
+export async function withdrawSellerProductRevision(
+    target: SellerProductTarget,
+    revisionId: bigint,
+    version: number,
+) {
+    return prisma.$transaction(async (tx) => {
+        await lockSellerProductForModelEdit(tx, target);
+
+        const result = await tx.productRevision.updateMany({
+            where: {
+                id: revisionId,
+                productId: target.productId,
+                status: "pending",
+                version,
+            },
+            data: { status: "withdrawn" },
+        });
+
+        if (result.count !== 1) throw productRevisionConflict();
+
+        const revision = await tx.productRevision.findUniqueOrThrow({
+            where: { id: revisionId },
+        });
+
+        return serializeSellerProductRevision(revision);
+    }, { isolationLevel: "ReadCommitted" });
+}
