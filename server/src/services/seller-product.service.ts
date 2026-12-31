@@ -494,7 +494,7 @@ export async function softDeleteSellerProduct(
     }
 }
 
-async function lockSellerProductForModelEdit(
+export async function lockSellerProductForModelEdit(
     tx: Prisma.TransactionClient,
     { productId, shopId, ownerId }: SellerProductTarget,
 ): Promise<ProductStatus> {

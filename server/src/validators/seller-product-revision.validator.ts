@@ -97,7 +97,7 @@ export function parseSaveSellerProductRevision(
     return { expected, payload };
 }
 
-async function validateSellerProductRevisionReferences(
+export async function validateSellerProductRevisionReferences(
     tx: Prisma.TransactionClient,
     target: SellerProductTarget,
     payload: SellerProductRevisionPayload,

@@ -1,6 +1,7 @@
 import { ProductRevision } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
-import { ownedProductWhere, SellerProductError, SellerProductTarget } from "./seller-product.service.js";
+import { SaveSellerProductRevisionInput, validateSellerProductRevisionReferences } from "../validators/seller-product-revision.validator.js";
+import { lockSellerProductForModelEdit, ownedProductWhere, SellerProductError, SellerProductTarget } from "./seller-product.service.js";
 
 function serializeSellerProductRevision(revision: ProductRevision) {
     return {
@@ -42,3 +43,75 @@ export async function getLatestSellerProductRevision(target: SellerProductTarget
     return latest ? serializeSellerProductRevision(latest) : null;
 }
 
+function productRevisionConflict() {
+    return new SellerProductError(
+        409,
+        "PRODUCT_REVISION_CONFLICT",
+        "Bản sửa đã thay đổi. Hãy tải lại trước khi tiếp tục.",
+    );
+}
+export async function saveSellerProductRevision(
+    target: SellerProductTarget,
+    input: SaveSellerProductRevisionInput,
+) {
+    return prisma.$transaction(async (tx) => {
+        await lockSellerProductForModelEdit(tx, target);
+
+        const pending = await tx.productRevision.findFirst({
+            where: {
+                productId: target.productId,
+                status: "pending",
+            },
+            select: { id: true, version: true },
+        });
+
+        const { expected, payload } = input;
+        if (expected === null) {
+            if (pending) throw productRevisionConflict();
+
+            await validateSellerProductRevisionReferences(tx, target, payload);
+
+            const revision = await tx.productRevision.create({
+                data: {
+                    productId: target.productId,
+                    payload,
+                },
+            });
+
+            return {
+                created: true,
+                revision: serializeSellerProductRevision(revision),
+            };
+        }
+
+        if (!pending || pending.id !== expected.id || pending.version !== expected.version) {
+            throw productRevisionConflict();
+        }
+
+        await validateSellerProductRevisionReferences(tx, target, payload);
+
+        const result = await tx.productRevision.updateMany({
+            where: {
+                id: expected.id,
+                productId: target.productId,
+                status: "pending",
+                version: expected.version,
+            },
+            data: {
+                payload,
+                version: { increment: 1 },
+            },
+        });
+
+        if (result.count !== 1) throw productRevisionConflict();
+
+        const revision = await tx.productRevision.findUniqueOrThrow({
+            where: { id: expected.id },
+        });
+
+        return {
+            created: false,
+            revision: serializeSellerProductRevision(revision),
+        };
+    }, { isolationLevel: "ReadCommitted" });
+}
