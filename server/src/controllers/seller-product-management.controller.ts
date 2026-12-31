@@ -13,6 +13,8 @@ import {
 } from "../services/seller-product.service.js";
 import { parseProductId } from "../validators/product-id.validator.js";
 import { parseSellerModelCommerce, ProductValidationError } from "../validators/seller-product.validator.js";
+import { getLatestSellerProductRevision, saveSellerProductRevision, withdrawSellerProductRevision } from "../services/seller-product-revision.service.js";
+import { parseSaveSellerProductRevision, parseSellerProductRevisionVersion } from "../validators/seller-product-revision.validator.js";
 
 const SELLER_PRODUCT_STATUSES = [
     "draft",
@@ -246,5 +248,52 @@ export async function patchSellerModelCommerce(req: Request, res: Response): Pro
         }
 
         respondProductMutationError(res, error, "Không thể cập nhật giá, tồn kho và SKU.");
+    }
+}
+
+//Bản sửa đổi cần chờ duyệt
+
+export async function getSellerProductRevision (req:Request,res:Response):Promise<void>{
+    const target=readSellerProductTarget(req,res);
+
+    if(!target)return
+    
+    try{
+        const revison=await getLatestSellerProductRevision(target)
+        res.json({revison})
+    }catch(error){
+        respondProductMutationError(res,error,"Không thể tải bản chỉnh sửa")
+    }
+}
+
+export async function submitSellerProductRevision(req: Request, res: Response): Promise<void> {
+    const target = readSellerProductTarget(req, res);
+    if (!target) return;
+
+    try {
+        const input = parseSaveSellerProductRevision(req.body);
+        const { revision, created } = await saveSellerProductRevision(target, input);
+        res.status(created ? 201 : 200).json({ revision });
+    } catch (error) {
+        respondProductMutationError(res, error, "Không thể gửi bản sửa.");
+    }
+}
+
+export async function withdrawSellerProductRevisionHandler(req: Request, res: Response): Promise<void> {
+    const target = readSellerProductTarget(req, res);
+    if (!target) return;
+
+    const revisionId = parseProductId(req.params.revisionId);
+    if (revisionId === null) {
+        res.status(400).json({ message: "ID bản sửa không hợp lệ." });
+        return;
+    }
+
+    try {
+        const version = parseSellerProductRevisionVersion(req.body?.version);
+        const revision = await withdrawSellerProductRevision(target, revisionId, version);
+        res.json({ revision });
+    } catch (error) {
+        respondProductMutationError(res, error, "Không thể rút bản sửa.");
     }
 }
