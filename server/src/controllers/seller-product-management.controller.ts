@@ -133,6 +133,14 @@ function respondProductMutationError(
     error: unknown,
     fallback: string,
 ) {
+    if (error instanceof ProductValidationError) {
+        res.status(400).json({
+            code: "INVALID_PRODUCT_INPUT",
+            field: error.field,
+            message: error.message,
+        });
+        return;
+    }
     if (error instanceof SellerProductError) {
         res.status(error.status).json({
             code: error.code,
@@ -253,16 +261,16 @@ export async function patchSellerModelCommerce(req: Request, res: Response): Pro
 
 //Bản sửa đổi cần chờ duyệt
 
-export async function getSellerProductRevision (req:Request,res:Response):Promise<void>{
-    const target=readSellerProductTarget(req,res);
+export async function getSellerProductRevision(req: Request, res: Response): Promise<void> {
+    const target = readSellerProductTarget(req, res);
 
-    if(!target)return
-    
-    try{
-        const revison=await getLatestSellerProductRevision(target)
-        res.json({revison})
-    }catch(error){
-        respondProductMutationError(res,error,"Không thể tải bản chỉnh sửa")
+    if (!target) return
+
+    try {
+        const revision = await getLatestSellerProductRevision(target)
+        res.json({ revision })
+    } catch (error) {
+        respondProductMutationError(res, error, "Không thể tải bản chỉnh sửa")
     }
 }
 

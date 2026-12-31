@@ -8,10 +8,13 @@ import { uploadProductImage } from "../controllers/seller-product-image.controll
 import {
     deleteSellerProduct,
     getSellerProduct,
+    getSellerProductRevision,
     getSellerProducts,
     patchSellerModelCommerce,
+    submitSellerProductRevision,
     updateSellerModelVisibility,
     updateSellerProductVisibility,
+    withdrawSellerProductRevisionHandler,
 } from "../controllers/seller-product-management.controller.js";
 import {
     createSellerProductHandler,
@@ -42,12 +45,19 @@ sellerProductRouter.put("/drafts/:productId", requireActiveOwnedShop, updateSell
 sellerProductRouter.delete("/drafts/:productId", requireActiveOwnedShop, deleteSellerDraft);
 
 sellerProductRouter.get("/:productId", getSellerProduct);
-sellerProductRouter.patch("/:productId/submit-review",requireActiveOwnedShop,submitSellerProductForReview);
-sellerProductRouter.patch("/:productId/visibility",requireActiveOwnedShop,updateSellerProductVisibility);
+
+//Chỉnh sửa ko cần chờ duyệt
+sellerProductRouter.patch("/:productId/submit-review", requireActiveOwnedShop, submitSellerProductForReview);
+sellerProductRouter.patch("/:productId/visibility", requireActiveOwnedShop, updateSellerProductVisibility);
 sellerProductRouter.delete("/:productId", requireActiveOwnedShop, deleteSellerProduct);
-sellerProductRouter.patch("/:productId/models/:modelId/commerce",requireActiveOwnedShop,patchSellerModelCommerce);
+sellerProductRouter.patch("/:productId/models/:modelId/commerce", requireActiveOwnedShop, patchSellerModelCommerce);
 sellerProductRouter.patch(
     "/:productId/models/:modelId/visibility",
     requireActiveOwnedShop,
     updateSellerModelVisibility,
 );
+
+//Chỉnh sửa cần chờ duyet
+sellerProductRouter.get("/:productId/revision", requireActiveOwnedShop, getSellerProductRevision,);
+sellerProductRouter.put("/:productId/revision", requireActiveOwnedShop, submitSellerProductRevision);
+sellerProductRouter.patch("/:productId/revisions/:revisionId/withdraw", requireActiveOwnedShop, withdrawSellerProductRevisionHandler);
