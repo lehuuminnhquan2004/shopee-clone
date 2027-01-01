@@ -1,7 +1,9 @@
+import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
+import { normalizeSearchText } from "../lib/searchText.js";
 import { toPublicUrl } from "../lib/uploadUrl.js";
-import { SellerProductError } from "../services/seller-product.service.js";
-import { parseSaveSellerProductRevision } from "../validators/seller-product-revision.validator.js";
+import { getDraftImageKey, SellerProductError } from "../services/seller-product.service.js";
+import { parseSaveSellerProductRevision, validateSellerProductRevisionReferences } from "../validators/seller-product-revision.validator.js";
 
 export async function listPendingProductRevisions(page: number, limit: number) {
     const rows = await prisma.productRevision.findMany({
@@ -118,3 +120,188 @@ export async function getAdminProductRevisionDetail(revisionId: bigint) {
         proposed,
     };
 }
+
+type RevisionPayload = ReturnType<typeof parseSaveSellerProductRevision>["payload"];
+
+async function applyApprovedProductRevision(
+    tx: Prisma.TransactionClient,
+    productId: bigint,
+    payload: RevisionPayload,
+): Promise<void> {
+    const product = await tx.product.findUnique({
+        where: { id: productId },
+        select: {
+            id: true,
+            shopId: true,
+            categoryId: true,
+            status: true,
+            deletedAt: true,
+            shop: { select: { status: true } },
+            images: { select: { url: true } },
+        },
+    });
+
+    if (
+        !product ||
+        product.deletedAt !== null ||
+        (product.status !== "active" && product.status !== "hidden") ||
+        product.shop.status !== "active"
+    ) {
+        throw new SellerProductError(
+            409,
+            "PRODUCT_REVISION_NOT_APPLICABLE",
+            "Sản phẩm hoặc shop không còn đủ điều kiện để duyệt.",
+        );
+    }
+
+    // Danh mục và ảnh đề xuất còn dùng được không
+    await validateSellerProductRevisionReferences(
+        tx,
+        { productId: product.id, shopId: product.shopId },
+        { ...payload, categoryId: payload.categoryId ?? product.categoryId.toString() },
+    );
+    //Phân biệt ảnh giữ lại và ảnh mới
+    const retainedUrlsByKey = new Map<string, string>();
+    for (const { url } of product.images) {
+        const key = getDraftImageKey(url, product.shopId);
+        if (key) retainedUrlsByKey.set(key, url);
+    }
+
+    const newKeys = (payload.imageKeys ?? []).filter((key) => !retainedUrlsByKey.has(key));
+
+    if (newKeys.length > 0) {
+        const claimed = await tx.productImageUpload.updateMany({
+            where: { key: { in: newKeys }, shopId: product.shopId, usedAt: null },
+            data: { usedAt: new Date() },
+        });
+
+        if (claimed.count !== newKeys.length) {
+            throw new SellerProductError(
+                409,
+                "PRODUCT_REVISION_IMAGES_UNAVAILABLE",
+                "Có ảnh đã được sử dụng. Seller cần cập nhật lại bản sửa.",
+            );
+        }
+    }
+
+    // Cập nhật tên, mô tả, danh mục
+    await tx.product.update({
+        where: { id: product.id },
+        data: {
+            ...(payload.name !== undefined
+                ? { name: payload.name, searchText: normalizeSearchText(payload.name) }
+                : {}),
+            ...(payload.description !== undefined
+                ? { description: payload.description }
+                : {}),
+            ...(payload.categoryId !== undefined
+                ? { categoryId: BigInt(payload.categoryId) }
+                : {}),
+        },
+    });
+
+    //Thay danh sách ảnh
+    if (payload.imageKeys !== undefined) {
+        await tx.productImage.deleteMany({ where: { productId: product.id } });
+        await tx.productImage.createMany({
+            data: payload.imageKeys.map((key, position) => ({
+                productId: product.id,
+                url: retainedUrlsByKey.get(key) ?? toPublicUrl(key) ?? key,
+                position,
+            })),
+        });
+    }
+
+}
+
+type RevisionDecision =
+    | { action: "approve" }
+    | { action: "reject"; reason: string };
+
+function revisionConflict() {
+    return new SellerProductError(
+        409,
+        "PRODUCT_REVISION_CONFLICT",
+        "Bản sửa đã thay đổi hoặc đã được xử lý. Hãy tải lại.",
+    );
+}
+
+
+export async function decideProductRevision(
+    revisionId: bigint,
+    version: number,
+    adminId: bigint,
+    decision: RevisionDecision,
+) {
+    return prisma.$transaction(async (tx) => {
+        // Chỉ lấy productId để biết dòng sản phẩm cần khóa.
+        const target = await tx.productRevision.findUnique({
+            where: { id: revisionId },
+            select: { productId: true },
+        });
+
+        if (!target) {
+            throw new SellerProductError(
+                404, "PRODUCT_REVISION_NOT_FOUND", "Không tìm thấy bản sửa.",
+            );
+        }
+
+        const [lockedProduct] = await tx.$queryRaw<{ id: bigint }[]>`
+            SELECT "id"
+            FROM "products"
+            WHERE "id" = ${target.productId}
+            FOR NO KEY UPDATE
+        `;
+
+        if (!lockedProduct) {
+            throw new SellerProductError(
+                404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.",
+            );
+        }
+
+        const revision = await tx.productRevision.findUnique({
+            where: { id: revisionId },
+            select: { productId: true, status: true, version: true, payload: true },
+        });
+
+        if (!revision || revision.status !== "pending" || revision.version !== version) {
+            throw revisionConflict();
+        }
+
+        if (decision.action === "approve") {
+            const { payload } = parseSaveSellerProductRevision({
+                expected: null,
+                payload: revision.payload,
+            });
+
+            await applyApprovedProductRevision(tx, revision.productId, payload);
+        }
+
+        const status = decision.action === "approve" ? "approved" : "rejected";
+        const reviewedAt = new Date();
+        const rejectionReason = decision.action === "reject" ? decision.reason : null;
+
+        const result = await tx.productRevision.updateMany({
+            where: {
+                id: revisionId,
+                productId: revision.productId,
+                status: "pending",
+                version,
+            },
+            data: { status, reviewedAt, reviewedById: adminId, rejectionReason },
+        });
+
+        if (result.count !== 1) throw revisionConflict();
+
+        return {
+            revisionId: revisionId.toString(),
+            productId: revision.productId.toString(),
+            status,
+            version,
+            reviewedAt: reviewedAt.toISOString(),
+            rejectionReason,
+        };
+    }, { isolationLevel: "ReadCommitted" });
+}
+
+

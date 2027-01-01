@@ -99,7 +99,7 @@ export function parseSaveSellerProductRevision(
 
 export async function validateSellerProductRevisionReferences(
     tx: Prisma.TransactionClient,
-    target: SellerProductTarget,
+    target: Pick<SellerProductTarget, "productId" | "shopId">,
     payload: SellerProductRevisionPayload,
 ): Promise<void> {
     if (payload.categoryId !== undefined) {
