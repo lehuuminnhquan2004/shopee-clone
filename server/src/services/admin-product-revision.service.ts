@@ -4,8 +4,10 @@ import { normalizeSearchText } from "../lib/searchText.js";
 import { toPublicUrl } from "../lib/uploadUrl.js";
 import { getDraftImageKey, SellerProductError } from "../services/seller-product.service.js";
 import { parseSaveSellerProductRevision, validateSellerProductRevisionReferences } from "../validators/seller-product-revision.validator.js";
+import { ProductValidationError } from "../validators/seller-product.validator.js";
 
 export async function listPendingProductRevisions(page: number, limit: number) {
+
     const rows = await prisma.productRevision.findMany({
         where: { status: "pending" },
         orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
@@ -123,6 +125,25 @@ export async function getAdminProductRevisionDetail(revisionId: bigint) {
 
 type RevisionPayload = ReturnType<typeof parseSaveSellerProductRevision>["payload"];
 
+function parseStoredRevisionPayload(value: unknown): RevisionPayload {
+    try {
+        return parseSaveSellerProductRevision({
+            expected: null,
+            payload: value,
+        }).payload;
+    } catch (error) {
+        if (error instanceof ProductValidationError) {
+            throw new SellerProductError(
+                409,
+                "PRODUCT_REVISION_INVALID",
+                "Bản sửa đã lưu không hợp lệ. Seller cần gửi lại.",
+            );
+        }
+
+        throw error;
+    }
+}
+
 async function applyApprovedProductRevision(
     tx: Prisma.TransactionClient,
     productId: bigint,
@@ -155,11 +176,36 @@ async function applyApprovedProductRevision(
     }
 
     // Danh mục và ảnh đề xuất còn dùng được không
-    await validateSellerProductRevisionReferences(
-        tx,
-        { productId: product.id, shopId: product.shopId },
-        { ...payload, categoryId: payload.categoryId ?? product.categoryId.toString() },
-    );
+    try {
+        await validateSellerProductRevisionReferences(
+            tx,
+            { productId: product.id, shopId: product.shopId },
+            {
+                ...payload,
+                categoryId: payload.categoryId ?? product.categoryId.toString(),
+            },
+        );
+    } catch (error) {
+        if (error instanceof SellerProductError) {
+            if (error.code === "INVALID_PRODUCT_CATEGORY") {
+                throw new SellerProductError(
+                    409,
+                    "PRODUCT_REVISION_CATEGORY_UNAVAILABLE",
+                    "Danh mục của bản sửa không còn là danh mục lá đang hoạt động.",
+                );
+            }
+
+            if (error.code === "INVALID_PRODUCT_IMAGES") {
+                throw new SellerProductError(
+                    409,
+                    "PRODUCT_REVISION_IMAGES_UNAVAILABLE",
+                    "Có ảnh không còn khả dụng. Seller cần cập nhật lại bản sửa.",
+                );
+            }
+        }
+
+        throw error;
+    }
     //Phân biệt ảnh giữ lại và ảnh mới
     const retainedUrlsByKey = new Map<string, string>();
     for (const { url } of product.images) {
@@ -214,7 +260,7 @@ async function applyApprovedProductRevision(
 
 }
 
-type RevisionDecision =
+export type RevisionDecision =
     | { action: "approve" }
     | { action: "reject"; reason: string };
 
@@ -269,11 +315,7 @@ export async function decideProductRevision(
         }
 
         if (decision.action === "approve") {
-            const { payload } = parseSaveSellerProductRevision({
-                expected: null,
-                payload: revision.payload,
-            });
-
+            const payload = parseStoredRevisionPayload(revision.payload);
             await applyApprovedProductRevision(tx, revision.productId, payload);
         }
 
