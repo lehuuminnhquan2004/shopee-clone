@@ -34,6 +34,8 @@ import AdminPlatformWalletPage from './pages/Admin/AdminPlatformWalletPage'
 import { SellerProductsPage } from './pages/Seller/SellerProductsPage'
 import SellerProductDetailPage from './pages/Seller/SellerProductDetailPage'
 import SellerEditProductPage from './pages/Seller/SellerEditProductPage'
+import { AdminProductRevisionsPage } from './pages/Admin/AdminProductRevisionsPage'
+import AdminProductRevisionDetailPage from './pages/Admin/AdminProductRevisionDetailPage'
 
 function App() {
 
@@ -95,6 +97,8 @@ function App() {
               <Route path="products/review" element={<AdminProductReviewPage />} />
               <Route path="order-returns" element={<AdminOrderReturnsPage />} />
               <Route path="platform-wallet" element={<AdminPlatformWalletPage />} />
+              <Route path="products/revisions" element={<AdminProductRevisionsPage />} />
+              <Route path="products/revisions/:revisionId" element={<AdminProductRevisionDetailPage />} />
             </Route>
           </Route>
           <Route

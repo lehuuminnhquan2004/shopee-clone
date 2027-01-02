@@ -19,6 +19,7 @@ export default function AdminLayout() {
                 <aside className="admin-layout__sidebar">
                     <nav aria-label="Điều hướng quản trị">
                         <NavLink to="/admin/products/review">Duyệt sản phẩm</NavLink>
+                        <NavLink to="/admin/products/revisions">Duyệt bản sửa sản phẩm</NavLink>
                         <NavLink to="/admin/simulated-shipping">Vận chuyển giả lập</NavLink>
                         <NavLink to="/admin/order-returns">Trả hàng / Hoàn tiền</NavLink>
                         <NavLink to="/admin/platform-wallet">Ví sàn</NavLink>

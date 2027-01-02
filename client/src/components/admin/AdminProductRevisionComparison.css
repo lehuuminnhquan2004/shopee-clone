@@ -1,0 +1,53 @@
+.admin-revision-comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.admin-revision-comparison__column {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+.admin-revision-comparison__column dt {
+    margin-top: 12px;
+    font-weight: 600;
+}
+
+.admin-revision-comparison__column dd {
+    margin: 4px 0 0;
+}
+
+.admin-revision-comparison__column small {
+    margin-inline-start: 8px;
+    color: #1d4ed8;
+}
+
+.admin-revision-comparison__description {
+    white-space: pre-wrap;
+}
+
+.admin-revision-comparison__images {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 12px;
+    padding-inline-start: 24px;
+}
+
+.admin-revision-comparison__images img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
+@media (max-width: 700px) {
+    .admin-revision-comparison {
+        grid-template-columns: 1fr;
+    }
+}
