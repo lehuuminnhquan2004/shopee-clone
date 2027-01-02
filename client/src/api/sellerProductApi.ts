@@ -1,5 +1,5 @@
 import { api } from "../lib/api";
-import type { CreatedSellerProduct, CreateSellerProductPayload, SellerDraft, SellerDraftSummary, SellerProductDetail, SellerProductsPageData, SellerProductStatus, UploadedProductImage } from "../types/sellerProduct";
+import type { CreatedSellerProduct, CreateSellerProductPayload, SaveSellerProductRevisionInput, SellerDraft, SellerDraftSummary, SellerProductDetail, SellerProductRevision, SellerProductRevisionToken, SellerProductsPageData, SellerProductStatus, UploadedProductImage } from "../types/sellerProduct";
 import type { UpdateSellerModelCommercePayload } from "../types/sellerProduct";
 
 
@@ -114,4 +114,42 @@ export async function updateSellerModelVisibility(
         { action },
         { timeout: 10000 },
     );
+}
+
+export async function getSellerProductRevision(
+    productId: string,
+    signal?: AbortSignal,
+): Promise<SellerProductRevision | null> {
+    const { data } = await api.get<{ revision: SellerProductRevision | null }>(
+        `/api/seller/products/${encodeURIComponent(productId)}/revision`,
+        { signal, timeout: 10_000 },
+    );
+
+    return data.revision;
+}
+
+export async function saveSellerProductRevision(
+    productId: string,
+    input: SaveSellerProductRevisionInput,
+): Promise<SellerProductRevision> {
+    const { data } = await api.put<{ revision: SellerProductRevision }>(
+        `/api/seller/products/${encodeURIComponent(productId)}/revision`,
+        input,
+        { timeout: 10_000 },
+    );
+
+    return data.revision;
+}
+
+export async function withdrawSellerProductRevision(
+    productId: string,
+    revision: SellerProductRevisionToken,
+): Promise<SellerProductRevision> {
+    const { data } = await api.patch<{ revision: SellerProductRevision }>(
+        `/api/seller/products/${encodeURIComponent(productId)}/revisions/${encodeURIComponent(revision.id)}/withdraw`,
+        { version: revision.version },
+        { timeout: 10_000 },
+    );
+
+    return data.revision;
 }

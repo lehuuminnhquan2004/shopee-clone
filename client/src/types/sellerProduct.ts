@@ -125,3 +125,38 @@ export type SellerProductDetail = {
     heightCm: string | null;
     createdAt: string;
 };
+
+export type SellerProductRevisionStatus =
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "withdrawn";
+
+export type SellerProductRevisionPayload = {
+    name?: string;
+    description?: string | null;
+    categoryId?: string;
+    imageKeys?: string[];
+};
+
+export type SellerProductRevision = {
+    id: string;
+    productId: string;
+    status: SellerProductRevisionStatus;
+    version: number;
+    payload: SellerProductRevisionPayload;
+    rejectionReason: string | null;
+    reviewedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type SellerProductRevisionToken = Pick<
+    SellerProductRevision,
+    "id" | "version"
+>;
+
+export type SaveSellerProductRevisionInput = {
+    expected: SellerProductRevisionToken | null;
+    payload: SellerProductRevisionPayload;
+};
