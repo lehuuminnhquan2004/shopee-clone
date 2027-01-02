@@ -144,6 +144,8 @@ function parseStoredRevisionPayload(value: unknown): RevisionPayload {
     }
 }
 
+const PRODUCT_IMAGE_CLEANUP_DELAY_MS = 5 * 60_000;
+
 async function applyApprovedProductRevision(
     tx: Prisma.TransactionClient,
     productId: bigint,
@@ -248,7 +250,16 @@ async function applyApprovedProductRevision(
 
     //Thay danh sách ảnh
     if (payload.imageKeys !== undefined) {
-        await tx.productImage.deleteMany({ where: { productId: product.id } });
+        const nextKeys = new Set(payload.imageKeys);
+
+        const removedKeys = [...retainedUrlsByKey.keys()].filter(
+            (key) => !nextKeys.has(key),
+        );
+
+        await tx.productImage.deleteMany({
+            where: { productId: product.id },
+        });
+
         await tx.productImage.createMany({
             data: payload.imageKeys.map((key, position) => ({
                 productId: product.id,
@@ -256,6 +267,19 @@ async function applyApprovedProductRevision(
                 position,
             })),
         });
+
+        if (removedKeys.length > 0) {
+            await tx.productImageUpload.updateMany({
+                where: {
+                    key: { in: removedKeys },
+                    shopId: product.shopId,
+                    usedAt: { not: null },
+                },
+                data: {
+                    cleanupAfter: new Date(Date.now() + PRODUCT_IMAGE_CLEANUP_DELAY_MS),
+                },
+            });
+        }
     }
 
 }

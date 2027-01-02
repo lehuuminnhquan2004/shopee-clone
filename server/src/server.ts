@@ -20,6 +20,7 @@ import { productReviewRouter } from './routes/product-review.route.js';
 import { adminOrderReturnRouter } from './routes/admin-order-return.route.js';
 import { adminPlatformWalletRouter } from './routes/admin-platform-wallet.route.js';
 import { startExpireOrderReturnsJob } from './jobs/expire-order-returns.job.js';
+import { startCleanupProductImagesJob } from './jobs/cleanup-product-images.job.js';
 
 const app=express();
 const PORT=3000;
@@ -71,4 +72,5 @@ app.listen(PORT,()=>{
     console.log(`Server is running at http://localhost:${PORT}`);
     startAutoCompleteOrdersJob();
     startExpireOrderReturnsJob();
+    startCleanupProductImagesJob();
 });
