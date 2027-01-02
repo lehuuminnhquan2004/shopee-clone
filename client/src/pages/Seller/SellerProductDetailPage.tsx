@@ -371,6 +371,16 @@ export default function SellerProductDetailPage() {
                         <p className="seller-product-detail__description">
                             {product.description || "Chưa có mô tả."}
                         </p>
+
+                        {shop.status === "active"
+                            && (product.status === "active" || product.status === "hidden") && (
+                                <Link to={{
+                                    pathname: `/seller/products/${encodeURIComponent(product.id)}/edit`,
+                                    search,
+                                }}>
+                                    Chỉnh sửa nội dung
+                                </Link>
+                            )}
                     </section>
 
                     <section className="seller-panel">
