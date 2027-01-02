@@ -6,6 +6,7 @@ import {
 } from "../../api/adminProductRevisionApi";
 import { getApiErrorMessage } from "../../lib/api";
 import AdminProductRevisionComparison from "../../components/admin/AdminProductRevisionComparison";
+import AdminProductRevisionActions from "../../components/admin/AdminProductRevisionActions";
 
 type LoadResult = {
     revisionId: string;
@@ -80,10 +81,18 @@ export default function AdminProductRevisionDetailPage() {
             {detail && (
                 <>
                     <p>Phiên bản {detail.version}</p>
+
                     <AdminProductRevisionComparison detail={detail} />
+
+                    <AdminProductRevisionActions
+                        key={`${detail.revisionId}-${attempt}`}
+                        detail={detail}
+                        search={search}
+                        onReload={() => setAttempt((value) => value + 1)}
+                    />
                 </>
             )}
-            
+
         </section>
     );
 }
